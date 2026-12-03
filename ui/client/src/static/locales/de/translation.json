@@ -135,5 +135,6 @@
   "addSharedListPlaceholder": "https://…/shoppingLists/…",
   "addSharedListInvalid": "Das ist kein Einkaufslisten-Link.",
   "sharedListAppHint": "Du nutzt die App auf dem Home-Bildschirm? Kopiere diesen Link, öffne die App und füge ihn über den Link-Knopf neben dem Namen der Einkaufsliste hinzu.",
-  "copyLink": "Link kopieren"
+  "copyLink": "Link kopieren",
+  "version": "Version"
 }
