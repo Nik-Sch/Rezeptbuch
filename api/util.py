@@ -26,6 +26,14 @@ class JsonList(fields.Raw):
         return json.loads(value)
 
 
+class MainImage(fields.Raw):
+    """Single `image` for clients cached before multiple images."""
+
+    def output(self, key, obj, **kwargs):
+        images = json.loads(obj["images"])
+        return images[0] if images else ""
+
+
 class Database:
     __recipeFields = {
         "id": fields.Integer,
@@ -34,6 +42,7 @@ class Database:
         "ingredients": fields.String,
         "description": fields.String,
         "images": JsonList,
+        "image": MainImage,
         "date": fields.DateTime,
         "userId": fields.Integer,
     }

@@ -315,3 +315,9 @@ def test_request_size_limited(client, shopping):
     body = json.dumps([_item(1)]) + " " * app.app.config["MAX_CONTENT_LENGTH"]
     res = client.post(SHARED_LIST, data=body, content_type="application/json")
     assert res.status_code == 413
+
+
+def test_recipe_json_keeps_legacy_main_image():
+    field = util.MainImage()
+    assert field.output("image", {"images": json.dumps([IMAGE, "b.jpg"])}) == IMAGE
+    assert field.output("image", {"images": "[]"}) == ""
