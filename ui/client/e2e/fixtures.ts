@@ -34,8 +34,8 @@ export const SEED_RECIPES = [
 ];
 
 /**
- * The seeded recipe that carries an image + a comment, so the popover specs can
- * deterministically open the ImagePart edit popover and the comment popovers.
+ * The seeded recipe that carries images + a comment, so the specs can
+ * deterministically show the image gallery and open the comment popovers.
  */
 export const IMAGED_RECIPE_TITLE = SEED_RECIPES[0].title;
 export const SEED_COMMENT = 'E2E seed comment for popover tests.';

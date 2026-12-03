@@ -32,9 +32,6 @@
   "searchRecipe": "Search recipes...",
   "sortDate": "Sort by date",
   "sortTitle": "Sort by title",
-  "editImageTitle": "Edit the main image",
-  "editImageDescription": "You can replace or delete the main image. Drag the thumbnails to reorder.",
-  "changeImage": "Replace",
   "delete": "Delete",
   "newVersion": "A new version has been downloaded.",
   "offline": "The app has been downloaded and will work offline from now on.",
@@ -143,5 +140,6 @@
   "removeImage": "Remove image",
   "previousImage": "Previous image",
   "nextImage": "Next image",
-  "tooManyImages": "A recipe can have at most {{max}} images."
+  "tooManyImages": "A recipe can have at most {{max}} images.",
+  "reorderImagesHint": "Drag the images to reorder them. The first one is the main image."
 }

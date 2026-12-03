@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Classes, PopoverNext, Button, Dialog, H5 } from '@blueprintjs/core';
+import { Classes, Dialog } from '@blueprintjs/core';
 import { MyImage } from '../helpers/Image';
 import { useTranslation } from 'react-i18next';
 import { MyFileInput } from '../helpers/MyFileInput';
@@ -30,24 +30,15 @@ export default function ImagePart(props: IImagePartProps) {
   const upload = useImageUpload();
 
   const [lightboxIndex, setLightboxIndex] = useState<number>();
-  const [isPopoverOpen, setIsPopoverOpen] = useState<boolean>(false);
   const [dragOver, setDragOver] = useState(false);
 
   const images = props.images;
   const main = images.at(0);
 
-  const uploadFiles = async (files: File[], freeSlots: number) => {
-    setIsPopoverOpen(false);
-    const names = await upload(files, freeSlots);
+  const addFiles = async (files: File[]) => {
+    const names = await upload(files, MAX_RECIPE_IMAGES - images.length);
     if (names.length > 0) {
       props.onUploaded?.(names);
-    }
-    return names;
-  };
-
-  const addFiles = async (files: File[]) => {
-    const names = await uploadFiles(files, MAX_RECIPE_IMAGES - images.length);
-    if (names.length > 0) {
       props.setImages?.((prev) => unique([...prev, ...names]));
     }
   };
@@ -60,17 +51,6 @@ export default function ImagePart(props: IImagePartProps) {
 
   const handleAddFiles = (event: React.ChangeEvent<HTMLInputElement>) =>
     void addFiles(filesOf(event));
-
-  const handleReplaceMain = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = filesOf(event).slice(0, 1);
-    void uploadFiles(files, 1).then((names) => {
-      if (names.length > 0) {
-        props.setImages?.((prev) => unique([names[0], ...prev.slice(1)]));
-      }
-    });
-  };
-
-  const handleDeleteMain = () => props.setImages?.((prev) => prev.slice(1));
 
   const setImages = (next: string[]) => props.setImages?.(() => next);
 
@@ -117,79 +97,23 @@ export default function ImagePart(props: IImagePartProps) {
         canAdd={images.length < MAX_RECIPE_IMAGES}
       />
     );
-    if (mobile) {
-      return (
-        <div className={classNames(props.className, 'editing')}>
-          <div className="mobile-edit-wrapper">
-            <MyImage size={width} className="mobile-edit-image" fallback={false} image={main} />
-            <div className="backdrop">
-              <div className="mobile-edit-card">
-                <MyFileInput
-                  large={true}
-                  className="file-input"
-                  text={t('changeImage')}
-                  onInputChange={handleReplaceMain}
-                  hasSelection={false}
-                  icon="edit"
-                />
-                <Button
-                  className="delete-image"
-                  text={t('delete')}
-                  intent="danger"
-                  endIcon="delete"
-                  size="large"
-                  onClick={handleDeleteMain}
-                />
-              </div>
-            </div>
-          </div>
-          {strip}
-        </div>
-      );
-    }
     return (
       <div
         className={classNames(props.className, 'editing', { 'drag-over': dragOver })}
         {...dropZoneProps}
       >
-        <PopoverNext
-          popoverClassName={Classes.POPOVER_CONTENT_SIZING}
-          interactionKind="click"
-          onInteraction={setIsPopoverOpen}
-          placement="left"
-          isOpen={isPopoverOpen}
-          content={
-            <div>
-              <H5>{t('editImageTitle')}</H5>
-              <p>{t('editImageDescription')}</p>
-              <div className="popover-edit-image">
-                <MyFileInput
-                  className="popover-left file-input"
-                  text={t('changeImage')}
-                  onInputChange={handleReplaceMain}
-                  hasSelection={false}
-                  icon="edit"
-                />
-                <Button
-                  text={t('delete')}
-                  intent="danger"
-                  endIcon="delete"
-                  className="delete-image"
-                  onClick={handleDeleteMain}
-                />
-              </div>
-            </div>
-          }
-        >
-          <MyImage
-            size={height / 2}
-            className="main-image"
-            fallback={false}
-            image={main}
-            imageProps={{ onMouseOver: () => setIsPopoverOpen(true) }}
-          />
-        </PopoverNext>
+        <MyImage
+          size={mobile ? width : height / 2}
+          className="main-image"
+          fallback={false}
+          image={main}
+        />
         {strip}
+        {images.length > 1 && (
+          <div className={classNames(Classes.TEXT_MUTED, Classes.TEXT_SMALL, 'image-hint')}>
+            {t('reorderImagesHint')}
+          </div>
+        )}
       </div>
     );
   }

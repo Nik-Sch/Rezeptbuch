@@ -35,10 +35,7 @@
   "sortTitle": "Nach Titel sortieren",
   "askNotifications": "Benachrichtigungen erlauben",
   "askNotificationsTitle": "Bei neuen Rezepte benachrichtigt werden",
-  "changeImage": "Ersetzen",
   "delete": "Löschen",
-  "editImageDescription": "Das Hauptbild kann ersetzt oder gelöscht werden. Die Vorschaubilder lassen sich per Ziehen sortieren.",
-  "editImageTitle": "Hauptbild bearbeiten",
   "leavingWarning": "Es liegen ungespeicherte Änderungen vor die verloren gehen, wenn die Seite geschlossen wird.",
   "linkCopied": "Der Link wurde erfolgreich in die Zwischenablage kopiert.",
   "linkDidntCopied": "Auf diesem Gerät ist weder das Teilen noch das Kopieren in die Zwischenablage möglich.",
@@ -141,5 +138,6 @@
   "removeImage": "Bild entfernen",
   "previousImage": "Vorheriges Bild",
   "nextImage": "Nächstes Bild",
-  "tooManyImages": "Ein Rezept kann höchstens {{max}} Bilder haben."
+  "tooManyImages": "Ein Rezept kann höchstens {{max}} Bilder haben.",
+  "reorderImagesHint": "Bilder zum Sortieren ziehen. Das erste ist das Hauptbild."
 }
