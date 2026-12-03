@@ -25,6 +25,8 @@ export default defineConfig({
       // regressions from a dependency upgrade, which are far larger.
       maxDiffPixelRatio: 0.03,
       animations: 'disabled',
+      // hides content that changes per build (e.g. the git sha)
+      stylePath: './e2e/screenshot.css',
     },
   },
   use: {

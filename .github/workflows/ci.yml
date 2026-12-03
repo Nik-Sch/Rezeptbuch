@@ -138,9 +138,19 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # squash merges end in "(#<pr>)": "#159 (e7795d2)", or just the sha for direct pushes
+      - name: Version from the merged PR
+        id: version
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          pr=$(printf '%s\n' "$MSG" | head -1 | grep -oE '\(#[0-9]+\)$' | tr -dc 0-9 || true)
+          sha=${GITHUB_SHA::7}
+          echo "v=${pr:+#$pr (}$sha${pr:+)}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.svc }}
+          build-args: APP_VERSION=${{ steps.version.outputs.v }}
           push: true
           tags: |
             ghcr.io/nik-sch/rezeptbuch-${{ matrix.svc }}:${{ github.sha }}

@@ -30,7 +30,11 @@ services:
       - redis
 
   ui:
-    build: ./ui
+    build:
+      context: ./ui
+      args:
+        # APP_VERSION=$(git rev-parse --short HEAD) docker compose ... build ui
+        - APP_VERSION
     restart: always
     depends_on:
       - api

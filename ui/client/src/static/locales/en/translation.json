@@ -137,5 +137,6 @@
   "addSharedListPlaceholder": "https://…/shoppingLists/…",
   "addSharedListInvalid": "This is not a shopping list link.",
   "sharedListAppHint": "Using the app on your home screen? Copy this link, open the app and add it via the link button next to the shopping list name.",
-  "copyLink": "Copy link"
+  "copyLink": "Copy link",
+  "version": "Version"
 }
