@@ -57,7 +57,8 @@ app.secret_key = bytes(os.environ["FLASK_KEY"], "utf-8").decode("unicode_escape"
 app.config["SESSION_TYPE"] = "redis"
 app.config["SESSION_REDIS"] = redis.Redis(host="redis", port=6379, db=2, **REDIS_KWARGS)
 app.config["SESSION_COOKIE_SAMESITE"] = "Strict"
-app.config["SESSION_COOKIE_SECURE"] = True
+# plain-http dev access from other devices (browsers only exempt localhost from Secure)
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("INSECURE_SESSION_COOKIE") != "1"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=365)
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 365 * 24 * 60 * 60
 # largest request is an image upload; keep in sync with proxy/nginx.conf

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Classes, Dialog } from '@blueprintjs/core';
+import { Button, Classes, Dialog } from '@blueprintjs/core';
 import { MyImage } from '../helpers/Image';
 import { useTranslation } from 'react-i18next';
 import { MyFileInput } from '../helpers/MyFileInput';
@@ -155,6 +155,13 @@ export default function ImagePart(props: IImagePartProps) {
           initialIndex={lightboxIndex}
           keyboard={true}
           onImageClick={() => setLightboxIndex(undefined)}
+          onBackgroundClick={() => setLightboxIndex(undefined)}
+        />
+        <Button
+          className="lightbox-close"
+          icon="cross"
+          aria-label={t('close')}
+          onClick={() => setLightboxIndex(undefined)}
         />
       </Dialog>
     </div>

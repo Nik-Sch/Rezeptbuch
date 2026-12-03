@@ -3,6 +3,7 @@
 .#{bp.$bp-ns}-dialog.image-dialog {
   width: calc(100vw - 85px);
   height: calc(100vh - 85px);
+  position: relative;
   padding: 0;
   margin: 0;
   background: transparent;
@@ -10,6 +11,13 @@
   &.mobile {
     width: calc(100vw - 20px);
     height: calc(100vh - 20px);
+  }
+  .lightbox-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    border-radius: 50%;
+    opacity: 0.8;
   }
   .lightbox-carousel {
     height: 100%;
@@ -63,6 +71,17 @@
   }
   &.editable .strip-thumbnail img {
     cursor: grab;
+  }
+  // room for the shadows, which the scroll container would clip
+  &:not(.editable) {
+    padding: 6px;
+    margin: 4px -6px 0;
+  }
+  &:not(.editable) .strip-thumbnail img {
+    box-shadow: bp.$pt-dark-elevation-shadow-2;
+    &:hover {
+      box-shadow: bp.$pt-dark-elevation-shadow-3;
+    }
   }
   .strip-add {
     flex: 0 0 auto;

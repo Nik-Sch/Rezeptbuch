@@ -14,6 +14,8 @@ interface IImageCarouselProps {
   /** arrow keys switch images (for the lightbox) */
   keyboard?: boolean;
   onImageClick?: (index: number) => void;
+  /** click next to the image, e.g. to close the lightbox */
+  onBackgroundClick?: () => void;
 }
 
 /** Swipeable row of images built on CSS scroll-snap; dots and arrows only with several images. */
@@ -60,7 +62,15 @@ export function ImageCarousel(props: IImageCarouselProps) {
     <div className={classNames('image-carousel', props.className)}>
       <div className="carousel-track" ref={trackRef} onScroll={handleScroll}>
         {props.images.map((image, i) => (
-          <div className="carousel-slide" key={image}>
+          <div
+            className="carousel-slide"
+            key={image}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                props.onBackgroundClick?.();
+              }
+            }}
+          >
             <MyImage
               image={image}
               size={props.size}

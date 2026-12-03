@@ -139,5 +139,6 @@
   "previousImage": "Vorheriges Bild",
   "nextImage": "Nächstes Bild",
   "tooManyImages": "Ein Rezept kann höchstens {{max}} Bilder haben.",
-  "reorderImagesHint": "Bilder zum Sortieren ziehen. Das erste ist das Hauptbild."
+  "reorderImagesHint": "Bilder zum Sortieren ziehen. Das erste ist das Hauptbild.",
+  "close": "Schließen"
 }

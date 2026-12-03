@@ -141,5 +141,6 @@
   "previousImage": "Previous image",
   "nextImage": "Next image",
   "tooManyImages": "A recipe can have at most {{max}} images.",
-  "reorderImagesHint": "Drag the images to reorder them. The first one is the main image."
+  "reorderImagesHint": "Drag the images to reorder them. The first one is the main image.",
+  "close": "Close"
 }

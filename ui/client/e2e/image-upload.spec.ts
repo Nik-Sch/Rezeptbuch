@@ -107,5 +107,14 @@ test.describe('recipe images', () => {
     await expect(dialog.locator('.carousel-dots .dot').nth(0)).toHaveClass(/active/);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+
+    await thumbnails.nth(0).click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+
+    // next to the image, inside the dialog
+    await thumbnails.nth(0).click();
+    await dialog.click({ position: { x: 20, y: 200 } });
+    await expect(dialog).toBeHidden();
   });
 });
