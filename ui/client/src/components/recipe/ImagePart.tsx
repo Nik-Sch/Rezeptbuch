@@ -1,200 +1,238 @@
-import React, { useState, useEffect } from 'react';
-import { Classes, PopoverNext, Button, Dialog, ProgressBar, Intent, H5 } from '@blueprintjs/core';
+import React, { useState } from 'react';
+import { Classes, PopoverNext, Button, Dialog, H5 } from '@blueprintjs/core';
 import { MyImage } from '../helpers/Image';
-import { AppToasterTop } from '../../util/toaster';
 import { useTranslation } from 'react-i18next';
 import { MyFileInput } from '../helpers/MyFileInput';
 import classNames from 'classnames';
 
 import './ImagePart.scss';
 import { useMobile, useWindowDimensions } from '../helpers/CustomHooks';
-import recipesHandler, { IRecipe, IRecipeWithIngredientId } from '../../util/Network';
+import { ImageCarousel } from './ImageCarousel';
+import { ImageStrip } from './ImageStrip';
+import { MAX_RECIPE_IMAGES, useImageUpload } from './useImageUpload';
 
 export interface IImagePartProps {
-  recipe: IRecipe | IRecipeWithIngredientId;
-  setImage?: (image: string) => void;
+  /** the first image is the main image */
+  images: string[];
   editable: boolean;
   className?: string;
+  setImages?: (update: (images: string[]) => string[]) => void;
+  /** names stored by the api during this edit session */
+  onUploaded?: (names: string[]) => void;
 }
+
+const unique = (images: string[]) => [...new Set(images)];
 
 export default function ImagePart(props: IImagePartProps) {
   const mobile = useMobile();
   const [t] = useTranslation();
   const { width, height } = useWindowDimensions();
+  const upload = useImageUpload();
 
-  const [showImage, setShowImage] = useState<boolean>(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number>();
   const [isPopoverOpen, setIsPopoverOpen] = useState<boolean>(false);
-  const [fileSelected, setFileSelected] = useState<boolean>(false);
-  const [uploadImageText, setUploadImageText] = useState<string>();
+  const [dragOver, setDragOver] = useState(false);
 
-  useEffect(() => {
-    setUploadImageText(props.recipe.image ? t('changeImage') : t('addImage'));
-  }, [props.recipe.image, t]);
+  const images = props.images;
+  const main = images.at(0);
 
-  const renderUploadProgress = (progress: number, failure?: boolean) => {
-    return {
-      message: (
-        <ProgressBar
-          className={classNames('docs-toast-progress', {
-            [Classes.PROGRESS_NO_STRIPES]: progress >= 1,
-          })}
-          intent={
-            progress < 1 || typeof failure === 'undefined'
-              ? Intent.PRIMARY
-              : failure
-                ? Intent.DANGER
-                : Intent.SUCCESS
-          }
-          value={progress}
-        />
-      ),
-      timeout: progress < 1 || typeof failure === 'undefined' ? 0 : 2000,
-    };
+  const uploadFiles = async (files: File[], freeSlots: number) => {
+    setIsPopoverOpen(false);
+    const names = await upload(files, freeSlots);
+    if (names.length > 0) {
+      props.onUploaded?.(names);
+    }
+    return names;
   };
 
-  const handleFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setIsPopoverOpen(false);
-    setFileSelected(true);
-    if (event.target.files) {
-      const uploadToastKey = AppToasterTop.show(renderUploadProgress(0));
-      recipesHandler.uploadImage(event.target.files[0], {
-        onUploadProgress: (event) => {
-          AppToasterTop.show(
-            renderUploadProgress(event.loaded / (event.total ?? 0)),
-            uploadToastKey,
-          );
-        },
-        onSuccess: (response) => {
-          AppToasterTop.show(renderUploadProgress(1, false), uploadToastKey);
-          if (props.setImage) {
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-            props.setImage(response.data.name as string);
-          }
-        },
-        onFailure: () => {
-          AppToasterTop.show(renderUploadProgress(1, true), uploadToastKey);
-        },
-      });
+  const addFiles = async (files: File[]) => {
+    const names = await uploadFiles(files, MAX_RECIPE_IMAGES - images.length);
+    if (names.length > 0) {
+      props.setImages?.((prev) => unique([...prev, ...names]));
     }
   };
 
-  const handleDeleteImageClick = () => props.setImage?.('');
+  const filesOf = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = ''; // the same file can be chosen again
+    return files;
+  };
+
+  const handleAddFiles = (event: React.ChangeEvent<HTMLInputElement>) =>
+    void addFiles(filesOf(event));
+
+  const handleReplaceMain = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = filesOf(event).slice(0, 1);
+    void uploadFiles(files, 1).then((names) => {
+      if (names.length > 0) {
+        props.setImages?.((prev) => unique([names[0], ...prev.slice(1)]));
+      }
+    });
+  };
+
+  const handleDeleteMain = () => props.setImages?.((prev) => prev.slice(1));
+
+  const setImages = (next: string[]) => props.setImages?.(() => next);
+
+  const dropZoneProps = {
+    onDragOver: (event: React.DragEvent) => {
+      if (event.dataTransfer.types.includes('Files')) {
+        event.preventDefault();
+        setDragOver(true);
+      }
+    },
+    onDragLeave: () => setDragOver(false),
+    onDrop: (event: React.DragEvent) => {
+      event.preventDefault();
+      setDragOver(false);
+      const files = Array.from(event.dataTransfer.files).filter((f) => f.type.startsWith('image/'));
+      void addFiles(files);
+    },
+  };
 
   if (props.editable) {
-    if (props.recipe.image.trim() === '') {
+    if (typeof main === 'undefined') {
       return (
-        <MyFileInput
-          icon="media"
-          className="image-button"
-          text={uploadImageText}
-          onInputChange={handleFileInputChange}
-          hasSelection={fileSelected}
-        />
-      );
-    } else if (mobile) {
-      return (
-        <div className={classNames(props.className, 'mobile-edit-wrapper')}>
-          <MyImage
-            size={width}
-            className="mobile-edit-image"
-            fallback={false}
-            recipe={props.recipe}
+        <div
+          className={classNames('image-drop-zone', { 'drag-over': dragOver })}
+          {...dropZoneProps}
+        >
+          <MyFileInput
+            icon="media"
+            className="image-button"
+            text={t('addImages')}
+            multiple={true}
+            onInputChange={handleAddFiles}
+            hasSelection={false}
           />
-          <div className="backdrop">
-            <div className="mobile-edit-card">
-              <MyFileInput
-                large={true}
-                className="file-input"
-                text={uploadImageText}
-                onInputChange={handleFileInputChange}
-                hasSelection={fileSelected}
-                icon="edit"
-              />
-              <Button
-                className="delete-image"
-                text={t('delete')}
-                intent="danger"
-                endIcon="delete"
-                size="large"
-                onClick={handleDeleteImageClick}
-              />
-              {/* </div> */}
-            </div>
-          </div>
-        </div>
-      );
-    } else {
-      return (
-        <div className={props.className}>
-          <PopoverNext
-            // wrapperTagName='div'
-            // usePortal={false}
-            popoverClassName={Classes.POPOVER_CONTENT_SIZING}
-            interactionKind="click"
-            onInteraction={(newState) => {
-              if (newState) {
-                setIsPopoverOpen(true);
-              } else {
-                setIsPopoverOpen(false);
-              }
-            }}
-            placement="left"
-            isOpen={isPopoverOpen}
-            content={
-              <div>
-                <H5>{t('editImageTitle')}</H5>
-                <p>{t('editImageDescription')}</p>
-                <div className="popover-edit-image">
-                  <MyFileInput
-                    className="popover-left file-input"
-                    text={uploadImageText}
-                    onInputChange={handleFileInputChange}
-                    hasSelection={fileSelected}
-                    icon="edit"
-                  />
-                  <Button
-                    text={t('delete')}
-                    intent="danger"
-                    endIcon="delete"
-                    className="delete-image"
-                    onClick={handleDeleteImageClick}
-                  />
-                </div>
-              </div>
-            }
-          >
-            <MyImage
-              size={height / 2}
-              fallback={false}
-              recipe={props.recipe}
-              imageProps={{
-                onMouseOver: () => setIsPopoverOpen(true),
-              }}
-            />
-          </PopoverNext>
+          {!mobile && <span className={Classes.TEXT_MUTED}>{t('dropImages')}</span>}
         </div>
       );
     }
-  } else {
-    return props.recipe.image !== '' ? (
-      <div className={props.className}>
-        <MyImage
-          size={mobile ? width : height / 2}
-          recipe={props.recipe}
-          fallback={false}
-          onClick={() => setShowImage(true)}
-        />
-
-        <Dialog isOpen={showImage} onClose={() => setShowImage(false)} className="image-dialog">
+    const strip = (
+      <ImageStrip
+        images={images}
+        setImages={setImages}
+        onAddFiles={handleAddFiles}
+        canAdd={images.length < MAX_RECIPE_IMAGES}
+      />
+    );
+    if (mobile) {
+      return (
+        <div className={classNames(props.className, 'editing')}>
+          <div className="mobile-edit-wrapper">
+            <MyImage size={width} className="mobile-edit-image" fallback={false} image={main} />
+            <div className="backdrop">
+              <div className="mobile-edit-card">
+                <MyFileInput
+                  large={true}
+                  className="file-input"
+                  text={t('changeImage')}
+                  onInputChange={handleReplaceMain}
+                  hasSelection={false}
+                  icon="edit"
+                />
+                <Button
+                  className="delete-image"
+                  text={t('delete')}
+                  intent="danger"
+                  endIcon="delete"
+                  size="large"
+                  onClick={handleDeleteMain}
+                />
+              </div>
+            </div>
+          </div>
+          {strip}
+        </div>
+      );
+    }
+    return (
+      <div
+        className={classNames(props.className, 'editing', { 'drag-over': dragOver })}
+        {...dropZoneProps}
+      >
+        <PopoverNext
+          popoverClassName={Classes.POPOVER_CONTENT_SIZING}
+          interactionKind="click"
+          onInteraction={setIsPopoverOpen}
+          placement="left"
+          isOpen={isPopoverOpen}
+          content={
+            <div>
+              <H5>{t('editImageTitle')}</H5>
+              <p>{t('editImageDescription')}</p>
+              <div className="popover-edit-image">
+                <MyFileInput
+                  className="popover-left file-input"
+                  text={t('changeImage')}
+                  onInputChange={handleReplaceMain}
+                  hasSelection={false}
+                  icon="edit"
+                />
+                <Button
+                  text={t('delete')}
+                  intent="danger"
+                  endIcon="delete"
+                  className="delete-image"
+                  onClick={handleDeleteMain}
+                />
+              </div>
+            </div>
+          }
+        >
           <MyImage
-            size={Math.max(width, height)}
-            className={mobile ? 'mobile-image' : Classes.DIALOG_BODY}
-            recipe={props.recipe}
+            size={height / 2}
+            className="main-image"
             fallback={false}
-            onClick={() => setShowImage(false)}
+            image={main}
+            imageProps={{ onMouseOver: () => setIsPopoverOpen(true) }}
           />
-        </Dialog>
+        </PopoverNext>
+        {strip}
       </div>
-    ) : null;
+    );
   }
+
+  if (typeof main === 'undefined') {
+    return null;
+  }
+  return (
+    <div className={props.className}>
+      {mobile ? (
+        <ImageCarousel
+          className="main-carousel"
+          images={images}
+          size={width}
+          onImageClick={setLightboxIndex}
+        />
+      ) : (
+        <>
+          <MyImage
+            size={height / 2}
+            className="main-image"
+            image={main}
+            fallback={false}
+            onClick={() => setLightboxIndex(0)}
+          />
+          {images.length > 1 && <ImageStrip images={images} onImageClick={setLightboxIndex} />}
+        </>
+      )}
+
+      <Dialog
+        isOpen={typeof lightboxIndex !== 'undefined'}
+        onClose={() => setLightboxIndex(undefined)}
+        className={classNames('image-dialog', { mobile })}
+      >
+        <ImageCarousel
+          className="lightbox-carousel"
+          images={images}
+          size={Math.max(width, height)}
+          initialIndex={lightboxIndex}
+          keyboard={true}
+          onImageClick={() => setLightboxIndex(undefined)}
+        />
+      </Dialog>
+    </div>
+  );
 }

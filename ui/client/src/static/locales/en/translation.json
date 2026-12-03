@@ -32,9 +32,8 @@
   "searchRecipe": "Search recipes...",
   "sortDate": "Sort by date",
   "sortTitle": "Sort by title",
-  "addImage": "Add an image...",
-  "editImageTitle": "Edit the image",
-  "editImageDescription": "You can replace or delete the image.",
+  "editImageTitle": "Edit the main image",
+  "editImageDescription": "You can replace or delete the main image. Drag the thumbnails to reorder.",
   "changeImage": "Replace",
   "delete": "Delete",
   "newVersion": "A new version has been downloaded.",
@@ -138,5 +137,13 @@
   "addSharedListInvalid": "This is not a shopping list link.",
   "sharedListAppHint": "Using the app on your home screen? Copy this link, open the app and add it via the link button next to the shopping list name.",
   "copyLink": "Copy link",
-  "version": "Version"
+  "version": "Version",
+  "addImages": "Add photos...",
+  "dropImages": "or drop them here",
+  "mainImage": "Main image",
+  "makeMainImage": "Make main image",
+  "removeImage": "Remove image",
+  "previousImage": "Previous image",
+  "nextImage": "Next image",
+  "tooManyImages": "A recipe can have at most {{max}} images."
 }

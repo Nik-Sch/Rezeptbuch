@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import threading
+from collections.abc import Iterable
 from datetime import timedelta
 from typing import Any, Literal, OrderedDict, cast
 from urllib.parse import urlsplit
@@ -35,6 +36,7 @@ from rich.console import Console
 from rich.logging import RichHandler
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+import migrations
 from util import Database, isValidImageName
 
 assert "FLASK_KEY" in os.environ, "Missing env variable FLASK_KEY"
@@ -66,6 +68,8 @@ api = Api(app)
 Compress(app)
 auth = HTTPBasicAuth()
 db = Database()
+if os.environ.get("RUN_MIGRATIONS", "1") == "1":
+    migrations.run(db.connect()[0])
 
 Session(app)
 redisNotificationsDB = redis.StrictRedis(host="redis", port=6379, db=0, **REDIS_KWARGS)
@@ -652,7 +656,9 @@ class RecipeListAPI(Resource):
             help="No description provided",
             location="json",
         )
-        self.reqparse.add_argument("image", type=str, required=False, location="json")
+        self.reqparse.add_argument(
+            "images", type=str, action="append", required=False, location="json"
+        )
         super(RecipeListAPI, self).__init__()
 
     def get(self):
@@ -669,15 +675,16 @@ class RecipeListAPI(Resource):
         if not db.hasWriteAccess(userName):
             return make_response(jsonify({"error": "no write access"}), 403)
         args = self.reqparse.parse_args()
-        if args["image"] and not isValidImageName(args["image"]):
-            return make_response(jsonify({"error": "Invalid image"}), 400)
+        images = parseImages(args["images"] or [])
+        if images is None:
+            return make_response(jsonify({"error": "Invalid images"}), 400)
         result = db.insertRecipe(
             userName,
             args["title"],
             args["categoryId"],
             args["ingredients"],
             args["description"],
-            args["image"],
+            images,
         )
         if result is not None:
             t = threading.Thread(
@@ -722,7 +729,9 @@ class RecipeAPI(Resource):
             help="No description provided",
             location="json",
         )
-        self.reqparse.add_argument("image", type=str, required=False, location="json")
+        self.reqparse.add_argument(
+            "images", type=str, action="append", required=False, location="json"
+        )
 
         super(RecipeAPI, self).__init__()
 
@@ -745,8 +754,13 @@ class RecipeAPI(Resource):
         if not db.hasWriteAccess(userName):
             return make_response(jsonify({"error": "no write access"}), 403)
         args = self.reqparse.parse_args()
-        if args["image"] and not isValidImageName(args["image"]):
-            return make_response(jsonify({"error": "Invalid image"}), 400)
+        # absent (e.g. a client from before multiple images) keeps the stored ones
+        images = None
+        if "images" in (request.get_json(silent=True) or {}):
+            images = parseImages(args["images"] or [])
+            if images is None:
+                return make_response(jsonify({"error": "Invalid images"}), 400)
+        previous = db.getRecipeImages(userName, recipeId)
         result = db.updateRecipe(
             recipeId,
             userName,
@@ -754,9 +768,11 @@ class RecipeAPI(Resource):
             args["categoryId"],
             args["ingredients"],
             args["description"],
-            args["image"],
+            images,
         )
         if result:
+            if images is not None:
+                deleteUnusedImages(userName, set(previous) - set(images))
             return make_response("", 200)
         else:
             return make_response(jsonify({"error": "No recipe updated"}), 404)
@@ -767,9 +783,11 @@ class RecipeAPI(Resource):
             return unauthorized()
         if not db.hasWriteAccess(userName):
             return make_response(jsonify({"error": "no write access"}), 403)
-        result = db.deleteRecipe(userName, recipeId, IMAGE_FOLDER)
+        images = db.getRecipeImages(userName, recipeId)
+        result = db.deleteRecipe(userName, recipeId)
         if result == 0:
             return make_response("", 404)
+        deleteUnusedImages(userName, images)
         return make_response("", 204)
 
 
@@ -807,6 +825,38 @@ IMAGE_UPLOADER_TTL_SECONDS = 7 * 24 * 60 * 60
 
 # guard against decompression-bomb images (PIL raises DecompressionBombError above)
 Image.MAX_IMAGE_PIXELS = 64_000_000
+
+MAX_RECIPE_IMAGES = 10
+
+
+def parseImages(images: list[str]) -> list[str] | None:
+    """Deduplicated image names (first = main), None if invalid."""
+    unique = list(dict.fromkeys(images))
+    if len(unique) > MAX_RECIPE_IMAGES or not all(map(isValidImageName, unique)):
+        return None
+    return unique
+
+
+def isUnusedImage(userName: str, name: str) -> bool:
+    """No recipe references the image, and no one else uploaded it recently."""
+    # names are content hashes, so several recipes and uploads may share one file
+    ownRefs, otherRefs = db.getImageReferences(userName, name)
+    uploader = redisSecurityDB.hget(IMAGE_UPLOADERS_HASH, name)
+    return ownRefs == 0 and otherRefs == 0 and uploader in (None, userName)
+
+
+def deleteImageFile(name: str):
+    try:
+        os.remove(IMAGE_FOLDER + name)
+    except FileNotFoundError:
+        pass
+    redisSecurityDB.hdel(IMAGE_UPLOADERS_HASH, name)
+
+
+def deleteUnusedImages(userName: str, names: Iterable[str]):
+    for name in names:
+        if isValidImageName(name) and isUnusedImage(userName, name):
+            deleteImageFile(name)
 
 
 class ImageListAPI(Resource):
@@ -881,14 +931,10 @@ class ImageAPI(Resource):
             return make_response(jsonify({"error": "no write access"}), 403)
         if not isValidImageName(name) or not os.path.exists(IMAGE_FOLDER + name):
             return make_response("", 404)
-        # names are content hashes, so several recipes may share one file
-        ownRefs, otherRefs = db.getImageReferences(userName, name)
-        uploader = redisSecurityDB.hget(IMAGE_UPLOADERS_HASH, name)
-        if otherRefs > 0 or (ownRefs == 0 and uploader != userName):
-            return make_response(jsonify({"error": "not your image"}), 403)
-        os.remove(IMAGE_FOLDER + name)
-        redisSecurityDB.hdel(IMAGE_UPLOADERS_HASH, name)
-        return make_response(jsonify(), 200)
+        if not isUnusedImage(userName, name):
+            return make_response(jsonify({"error": "image in use"}), 403)
+        deleteImageFile(name)
+        return make_response("", 204)
 
 
 api.add_resource(UserListAPI, "/users", endpoint="users")

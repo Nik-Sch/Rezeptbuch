@@ -122,13 +122,13 @@ test.describe('popovers (desktop)', () => {
     await popoverScreenshot(page, 'popover-description-autocomplete.png');
   });
 
-  // Site 5 — ImagePart edit popover (open-only; the seeded recipe carries the image).
+  // Site 5 — ImagePart edit popover (open-only; the seeded recipe carries images).
   test('visual: image edit popover', async ({ page }) => {
     await openRecipeInEditMode(page, IMAGED_RECIPE_TITLE, '200g flour');
 
     // In edit mode the image is the popover target; clicking it opens the edit popover.
     await page.locator('img[src*="/api/images/"], img[srcset*="/api/images/"]').first().click();
-    await expect(page.getByText('Edit the image')).toBeVisible();
+    await expect(page.getByText('Edit the main image')).toBeVisible();
     await popoverScreenshot(page, 'popover-image-edit.png', [
       page.locator('.recipe-date'),
       page.locator('.comment .date'),

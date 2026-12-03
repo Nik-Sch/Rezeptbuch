@@ -81,7 +81,7 @@ interface ApiRecipe {
   categoryId: number;
   ingredients: string;
   description: string;
-  image: string;
+  images: string[];
 }
 
 interface ApiComment {
@@ -90,11 +90,11 @@ interface ApiComment {
   recipeId: number;
 }
 
-/** Uploads the shared image fixture; the API dedups by content hash, so this is idempotent. */
-async function uploadSeedImage(api: APIRequestContext): Promise<string> {
-  const buffer = readFileSync(path.join(__dirname, 'fixtures', 'upload.png'));
+/** Uploads an image fixture; the API dedups by content hash, so this is idempotent. */
+async function uploadSeedImage(api: APIRequestContext, file: string): Promise<string> {
+  const buffer = readFileSync(path.join(__dirname, 'fixtures', file));
   const resp = await api.post('/api/images', {
-    multipart: { image: { name: 'upload.png', mimeType: 'image/png', buffer } },
+    multipart: { image: { name: file, mimeType: 'image/png', buffer } },
   });
   return (await resp.json()).name as string;
 }
@@ -112,7 +112,13 @@ export async function getRecipeByTitle(
 /** Create a recipe and return its id (used by specs for throwaway entities). */
 export async function createRecipe(
   api: APIRequestContext,
-  data: { title: string; categoryId: number; ingredients?: string; description?: string },
+  data: {
+    title: string;
+    categoryId: number;
+    ingredients?: string;
+    description?: string;
+    images?: string[];
+  },
 ): Promise<number> {
   await api.post('/api/recipes', {
     data: {
@@ -120,7 +126,7 @@ export async function createRecipe(
       categoryId: data.categoryId,
       ingredients: data.ingredients ?? '',
       description: data.description ?? '',
-      image: '',
+      images: data.images ?? [],
       date: '',
       id: -1,
       userId: -1,
@@ -172,12 +178,14 @@ export async function seedData(api: APIRequestContext): Promise<void> {
     category = { id: (await created.json()).id as number, name: SEED_CATEGORY };
   }
 
-  // One image, shared by the recipe that needs it (dedup'd server-side by hash).
-  const imageName = await uploadSeedImage(api);
+  // A main and an auxiliary image (dedup'd server-side by hash).
+  const imageNames = [
+    await uploadSeedImage(api, 'upload.png'),
+    await uploadSeedImage(api, 'upload2.png'),
+  ];
 
-  // Recipes: create missing ones (IMAGED_RECIPE_TITLE carries the image); if it
-  // already exists without an image (older seed), update it so the ImagePart
-  // popover has something to edit.
+  // Recipes: create missing ones (IMAGED_RECIPE_TITLE carries the images); if it
+  // exists with other images (older seed), update it.
   const existing = new Map<string, ApiRecipe>();
   {
     const resp = await api.get('/api/recipes');
@@ -185,7 +193,7 @@ export async function seedData(api: APIRequestContext): Promise<void> {
     recipes.forEach((r) => existing.set(r.title, r));
   }
   for (const recipe of SEED_RECIPES) {
-    const image = recipe.title === IMAGED_RECIPE_TITLE ? imageName : '';
+    const images = recipe.title === IMAGED_RECIPE_TITLE ? imageNames : [];
     const found = existing.get(recipe.title);
     if (!found) {
       await api.post('/api/recipes', {
@@ -194,20 +202,20 @@ export async function seedData(api: APIRequestContext): Promise<void> {
           categoryId: category.id,
           ingredients: recipe.ingredients,
           description: recipe.description,
-          image,
+          images,
           date: '',
           id: -1,
           userId: -1,
         },
       });
-    } else if (image && !found.image) {
+    } else if (JSON.stringify(found.images) !== JSON.stringify(images)) {
       await api.put(`/api/recipes/${found.id}`, {
         data: {
           title: found.title,
           categoryId: found.categoryId,
           ingredients: found.ingredients,
           description: found.description,
-          image,
+          images,
         },
       });
     }

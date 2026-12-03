@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import re
@@ -20,6 +21,11 @@ def isValidImageName(name: str) -> bool:
     return IMAGE_NAME_RE.fullmatch(name) is not None
 
 
+class JsonList(fields.Raw):
+    def format(self, value):
+        return json.loads(value)
+
+
 class Database:
     __recipeFields = {
         "id": fields.Integer,
@@ -27,7 +33,7 @@ class Database:
         "categoryId": fields.Integer,
         "ingredients": fields.String,
         "description": fields.String,
-        "image": fields.String,
+        "images": JsonList,
         "date": fields.DateTime,
         "userId": fields.Integer,
     }
@@ -142,15 +148,16 @@ class Database:
         finally:
             conn.close()
 
-    def insertRecipe(self, username, title, category, ingredients, description, image):
+    def insertRecipe(
+        self, username, title, category, ingredients, description, images: list[str]
+    ):
         conn, userId, _ = self.connect(username)
         try:
             cur = conn.cursor()
-            if not image:
-                image = ""
-            query = "INSERT INTO recipe(title, categoryId, ingredients, description, image, userId) VALUES (%s, %s, %s, %s, %s, %s);"
+            query = "INSERT INTO recipe(title, categoryId, ingredients, description, images, userId) VALUES (%s, %s, %s, %s, %s, %s);"
             cur.execute(
-                query, [title, category, ingredients, description, image, userId]
+                query,
+                [title, category, ingredients, description, json.dumps(images), userId],
             )
             cur.execute("SELECT LAST_INSERT_ID() as id;")
             id = cur.fetchone()["id"]
@@ -162,61 +169,58 @@ class Database:
             conn.close()
 
     def updateRecipe(
-        self, recipeId, username, title, category, ingredients, description, image
+        self,
+        recipeId,
+        username,
+        title,
+        category,
+        ingredients,
+        description,
+        images: list[str] | None,
     ):
+        """images None keeps the stored ones. Returns whether the recipe exists."""
         conn, userId, _ = self.connect(username)
         try:
             cur = conn.cursor()
-            query = "UPDATE `recipe` SET `title` = %s, `categoryId` = %s, `ingredients` = %s,`description` = %s, `image` = %s WHERE `id` = %s AND `userId` = %s;"
-            if (
-                cur.execute(
-                    query,
-                    [
-                        title,
-                        category,
-                        ingredients,
-                        description,
-                        image,
-                        recipeId,
-                        userId,
-                    ],
-                )
-                == 1
-            ):
+            query = "UPDATE `recipe` SET `title` = %s, `categoryId` = %s, `ingredients` = %s, `description` = %s, `images` = COALESCE(%s, `images`) WHERE `id` = %s AND `userId` = %s;"
+            params = [
+                title,
+                category,
+                ingredients,
+                description,
+                None if images is None else json.dumps(images),
+                recipeId,
+                userId,
+            ]
+            if cur.execute(query, params) == 1:
                 return True
-            else:
-                cur.execute(
-                    "SELECT COUNT(*) as c FROM `recipe` WHERE `id` = %s AND `userId` = %s;",
-                    [recipeId, userId],
-                )
-                return cur.fetchone()["c"] == 1
+            cur.execute(
+                "SELECT COUNT(*) as c FROM `recipe` WHERE `id` = %s AND `userId` = %s;",
+                [recipeId, userId],
+            )
+            return cur.fetchone()["c"] == 1
         finally:
             conn.commit()
             conn.close()
 
-    def deleteRecipe(self, username, _id, IMAGE_FOLDER):
+    def getRecipeImages(self, username, recipeId) -> list[str]:
+        """Images of the user's own recipe, empty if it isn't theirs."""
         conn, userId, _ = self.connect(username)
         try:
             cur = conn.cursor()
             cur.execute(
-                "SELECT `image` FROM `recipe` WHERE `id` = %s AND userId = %s;",
-                [_id, userId],
+                "SELECT `images` FROM `recipe` WHERE `id` = %s AND `userId` = %s;",
+                [recipeId, userId],
             )
-            try:
-                img = cur.fetchone()["image"]
-                cur.execute(
-                    "SELECT COUNT(*) as c FROM `recipe` WHERE `image` = %s AND `id` != %s;",
-                    [img, _id],
-                )
-                sharedWithOtherRecipe = cur.fetchone()["c"] > 0
-                if (
-                    isValidImageName(img)
-                    and not sharedWithOtherRecipe
-                    and os.path.exists(IMAGE_FOLDER + img)
-                ):
-                    os.remove(IMAGE_FOLDER + img)
-            except Exception as e:
-                logger.info(e)
+            row = cur.fetchone()
+            return [] if row is None else json.loads(row["images"])
+        finally:
+            conn.close()
+
+    def deleteRecipe(self, username, _id):
+        conn, userId, _ = self.connect(username)
+        try:
+            cur = conn.cursor()
             return cur.execute(
                 "DELETE FROM `recipe` WHERE `id` = %s AND `userId` = %s", [_id, userId]
             )
@@ -232,7 +236,7 @@ class Database:
             cur.execute(
                 "SELECT COALESCE(SUM(`userId` = %s), 0) as own, "
                 "COALESCE(SUM(`userId` != %s), 0) as other "
-                "FROM `recipe` WHERE `image` = %s;",
+                "FROM `recipe` WHERE JSON_CONTAINS(`images`, JSON_QUOTE(%s));",
                 [userId, userId, image],
             )
             res = cur.fetchone()
