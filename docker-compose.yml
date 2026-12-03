@@ -33,7 +33,7 @@ services:
       - rezeptbuch
 
   api:
-    build: ./api
+    image: ghcr.io/nik-sch/rezeptbuch-api:${TAG:-main}
     restart: always
     environment:
       - MYSQL_HOST=db
@@ -62,7 +62,7 @@ services:
       - rezeptbuch
 
   ui:
-    build: ./ui
+    image: ghcr.io/nik-sch/rezeptbuch-ui:${TAG:-main}
     restart: always
     depends_on:
       - api
@@ -78,7 +78,7 @@ services:
       - rezeptbuch
 
   rezeptbuch:
-    build: ./proxy
+    image: ghcr.io/nik-sch/rezeptbuch-proxy:${TAG:-main}
     container_name: rezeptbuch
     restart: always
     depends_on:
