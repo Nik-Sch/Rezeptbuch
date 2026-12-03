@@ -33,6 +33,7 @@ from PIL import Image
 from pywebpush import webpush
 from rich.console import Console
 from rich.logging import RichHandler
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from util import Database, isValidImageName
 
@@ -48,6 +49,8 @@ REDIS_KWARGS: dict[str, Any] = {
 }
 
 app = Flask(__name__)
+# client -> swag -> proxy (nginx) -> api: both append to X-Forwarded-For
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=2)
 app.secret_key = bytes(os.environ["FLASK_KEY"], "utf-8").decode("unicode_escape")
 app.config["SESSION_TYPE"] = "redis"
 app.config["SESSION_REDIS"] = redis.Redis(host="redis", port=6379, db=2, **REDIS_KWARGS)
@@ -108,25 +111,26 @@ LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
 DUMMY_PASSWORD_HASH = pbkdf2_sha256.hash(str(uuid4()))
 
 
-def loginFailureKey(username: str) -> str:
-    # MariaDB compares usernames case- and trailing-space-insensitively
-    return f"loginFailures:{username.rstrip(' ').casefold()}"
+# redis hashes with per-field expiry (HEXPIRE, redis >= 7.4)
+LOGIN_FAILURES_HASH = "loginFailures"
+IMAGE_UPLOADERS_HASH = "imageUploaders"
 
 
 @auth.verify_password
 def verify_password(username: str, password: str):
-    key = loginFailureKey(username)
-    failures = redisSecurityDB.get(key)
-    if failures is not None and int(failures) >= LOGIN_MAX_FAILURES:
-        logger.warning("login throttled for %r", username)
+    # per client ip: a per-username limit would let anyone lock out a user
+    field = request.remote_addr or "unknown"
+    failures = redisSecurityDB.hget(LOGIN_FAILURES_HASH, field)
+    if failures is not None and int(cast(str, failures)) >= LOGIN_MAX_FAILURES:
+        logger.warning("login throttled for %s", field)
         return False
     hash = db.getPasswordHash(username)
     valid = pbkdf2_sha256.verify(password, hash or DUMMY_PASSWORD_HASH)
     if hash is not None and valid:
         return True
     pipe = redisSecurityDB.pipeline()
-    pipe.incr(key)
-    pipe.expire(key, LOGIN_FAILURE_WINDOW_SECONDS, nx=True)
+    pipe.hincrby(LOGIN_FAILURES_HASH, field, 1)
+    pipe.hexpire(LOGIN_FAILURES_HASH, LOGIN_FAILURE_WINDOW_SECONDS, field, nx=True)
     pipe.execute()
     return False
 
@@ -831,9 +835,10 @@ class ImageListAPI(Resource):
                     logger.error(e)
                     jpg.save(IMAGE_FOLDER + name)
                 # lets the uploader delete it before it is saved in a recipe
-                redisSecurityDB.set(
-                    f"imageUploader:{name}", userName, ex=IMAGE_UPLOADER_TTL_SECONDS
-                )
+                pipe = redisSecurityDB.pipeline()
+                pipe.hset(IMAGE_UPLOADERS_HASH, name, userName)
+                pipe.hexpire(IMAGE_UPLOADERS_HASH, IMAGE_UPLOADER_TTL_SECONDS, name)
+                pipe.execute()
                 response = jsonify({"name": name})
                 response.status_code = 201
                 response.autocorrect_location_header = False
@@ -878,11 +883,11 @@ class ImageAPI(Resource):
             return make_response("", 404)
         # names are content hashes, so several recipes may share one file
         ownRefs, otherRefs = db.getImageReferences(userName, name)
-        uploader = redisSecurityDB.get(f"imageUploader:{name}")
+        uploader = redisSecurityDB.hget(IMAGE_UPLOADERS_HASH, name)
         if otherRefs > 0 or (ownRefs == 0 and uploader != userName):
             return make_response(jsonify({"error": "not your image"}), 403)
         os.remove(IMAGE_FOLDER + name)
-        redisSecurityDB.delete(f"imageUploader:{name}")
+        redisSecurityDB.hdel(IMAGE_UPLOADERS_HASH, name)
         return make_response(jsonify(), 200)
 
 

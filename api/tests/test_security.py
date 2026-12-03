@@ -27,7 +27,7 @@ def db(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 @pytest.fixture
 def security(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake = MagicMock()
-    fake.get.return_value = None
+    fake.hget.return_value = None
     monkeypatch.setattr(app, "redisSecurityDB", fake)
     return fake
 
@@ -90,26 +90,50 @@ def test_push_subscription_requires_keys():
     assert not app.isValidPushSubscription("https://fcm.googleapis.com/x")
 
 
+# as forwarded by swag and the proxy nginx; the first entry is client-supplied
+FORWARDED_FOR = "6.6.6.6, 203.0.113.5, 172.18.0.2"
+
+
+def test_client_ip_from_proxy_chain(client, monkeypatch: pytest.MonkeyPatch):
+    seen = {}
+
+    def inner(environ, start_response):
+        seen["ip"] = environ["REMOTE_ADDR"]
+        start_response("200 OK", [])
+        return [b""]
+
+    monkeypatch.setattr(app.app.wsgi_app, "app", inner)
+    client.get("/login", headers={"X-Forwarded-For": FORWARDED_FOR})
+    assert seen["ip"] == "203.0.113.5"
+
+
 def test_login_throttled_after_max_failures(db, security):
     db.getPasswordHash.return_value = pbkdf2_sha256.hash("correct horse")
-    security.get.return_value = str(app.LOGIN_MAX_FAILURES)
-    assert app.verify_password("Alice", "correct horse") is False
+    security.hget.return_value = str(app.LOGIN_MAX_FAILURES)
+    with app.app.test_request_context(environ_base={"REMOTE_ADDR": "203.0.113.5"}):
+        assert app.verify_password("alice", "correct horse") is False
+    security.hget.assert_called_once_with("loginFailures", "203.0.113.5")
     db.getPasswordHash.assert_not_called()
 
 
-def test_login_failure_is_counted_case_insensitively(db, security):
+def test_login_failure_is_counted_per_ip(db, security):
     db.getPasswordHash.return_value = pbkdf2_sha256.hash("correct horse")
     pipe = security.pipeline.return_value
-    assert app.verify_password("ALICE ", "wrong") is False
-    pipe.incr.assert_called_once_with("loginFailures:alice")
-    assert app.verify_password("alice", "correct horse") is True
+    with app.app.test_request_context(environ_base={"REMOTE_ADDR": "203.0.113.5"}):
+        assert app.verify_password("alice", "wrong") is False
+        assert app.verify_password("alice", "correct horse") is True
+    pipe.hincrby.assert_called_once_with("loginFailures", "203.0.113.5", 1)
+    pipe.hexpire.assert_called_once_with(
+        "loginFailures", app.LOGIN_FAILURE_WINDOW_SECONDS, "203.0.113.5", nx=True
+    )
 
 
 def test_unknown_user_still_hashes(db, security, monkeypatch: pytest.MonkeyPatch):
     db.getPasswordHash.return_value = None
     verify = MagicMock(return_value=True)
     monkeypatch.setattr(app.pbkdf2_sha256, "verify", verify)
-    assert app.verify_password("nobody", "x") is False
+    with app.app.test_request_context():
+        assert app.verify_password("nobody", "x") is False
     verify.assert_called_once_with("x", app.DUMMY_PASSWORD_HASH)
 
 
@@ -154,7 +178,7 @@ def test_delete_image_requires_ownership(
 ):
     login_as(monkeypatch, "alice")
     db.getImageReferences.return_value = refs
-    security.get.return_value = uploader
+    security.hget.return_value = uploader
     res = client.delete(f"/images/{IMAGE}")
     assert (res.status_code == 200) is deleted
     assert image_file.exists() is not deleted
