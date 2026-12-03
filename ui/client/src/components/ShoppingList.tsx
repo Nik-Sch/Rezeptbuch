@@ -20,6 +20,7 @@ import {
   Tooltip,
   DialogBody,
   DialogFooter,
+  Callout,
 } from '@blueprintjs/core';
 import { usePersistentState, useMobile } from './helpers/CustomHooks';
 import { useTranslation } from 'react-i18next';
@@ -276,6 +277,31 @@ export function addShoppingItems(items: string[]) {
   itemsToBeAdded.push(...items);
 }
 
+export function getShoppingListShareLink(listKey: string, listName?: string) {
+  return `${document.location.origin}/shoppingLists/${listKey}/${listName ?? ''}`;
+}
+
+/** Extracts key and name from a shopping list share link (any origin). */
+export function parseShoppingListShareLink(
+  link: string,
+): { key: string; name: string } | undefined {
+  let url: URL;
+  try {
+    url = new URL(link.trim());
+  } catch {
+    return undefined;
+  }
+  const match = /^\/shoppingLists\/([^/]+)\/([^/]*)\/?$/.exec(url.pathname);
+  if (match === null) {
+    return undefined;
+  }
+  try {
+    return { key: decodeURIComponent(match[1]), name: decodeURIComponent(match[2]) };
+  } catch {
+    return undefined;
+  }
+}
+
 function ShoppingListSelect(props: {
   parentState: IShoppingListState;
   onItemSelect: (key: string, value: ISingleShoppingList) => void;
@@ -287,6 +313,25 @@ function ShoppingListSelect(props: {
   const [newListName, setNewListName] = useState('');
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [deleteKey, setDeleteKey] = useState<string | null>(null);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [joinLink, setJoinLink] = useState('');
+  const parsedJoinLink = parseShoppingListShareLink(joinLink);
+
+  const closeJoin = () => {
+    setJoinOpen(false);
+    setJoinLink('');
+  };
+
+  const joinSharedList = () => {
+    if (typeof parsedJoinLink === 'undefined') {
+      return;
+    }
+    props.onItemSelect(parsedJoinLink.key, {
+      items: parentState.lists[parsedJoinLink.key]?.items ?? [],
+      name: parsedJoinLink.name,
+    });
+    closeJoin();
+  };
 
   const ShoppingListSelect = Select<{ key: string; value: ISingleShoppingList }>;
 
@@ -427,6 +472,49 @@ function ShoppingListSelect(props: {
               intent="success"
               onClick={createNewList}
             />
+          }
+        />
+      </Dialog>
+      <Tooltip content={t('addSharedList')} position="bottom" disabled={mobile}>
+        <Button
+          icon="link"
+          size="large"
+          aria-label={t('addSharedList')}
+          onClick={() => setJoinOpen(true)}
+        />
+      </Tooltip>
+      <Dialog isOpen={joinOpen} onClose={closeJoin} title={t('addSharedList')}>
+        <DialogBody>
+          <p>{t('addSharedListBody')}</p>
+          <InputGroup
+            autoFocus={true}
+            size={mobile ? 'large' : 'medium'}
+            value={joinLink}
+            onChange={(e) => setJoinLink(e.target.value)}
+            placeholder={t('addSharedListPlaceholder')}
+            intent={joinLink !== '' && typeof parsedJoinLink === 'undefined' ? 'danger' : 'none'}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                joinSharedList();
+              }
+            }}
+          />
+          {joinLink !== '' && typeof parsedJoinLink === 'undefined' && (
+            <Text className={Classes.INTENT_DANGER}>{t('addSharedListInvalid')}</Text>
+          )}
+        </DialogBody>
+        <DialogFooter
+          actions={
+            <>
+              <Button text={t('cancel')} onClick={closeJoin} />
+              <Button
+                size={mobile ? 'large' : 'medium'}
+                text={t('add')}
+                intent="success"
+                disabled={typeof parsedJoinLink === 'undefined'}
+                onClick={joinSharedList}
+              />
+            </>
           }
         />
       </Dialog>
@@ -834,9 +922,17 @@ export default function ShoppingList(props: IDarkThemeProps) {
 
   const shareShoppingList = () => {
     if (state.active !== userInfo?.username) {
-      void shareLink(
-        `${document.location.origin}/shoppingLists/${state.active}/${state.lists[state.active].name}`,
-      );
+      void shareLink(getShoppingListShareLink(state.active, state.lists[state.active].name));
+    }
+  };
+
+  const copySharedListLink = async () => {
+    const link = getShoppingListShareLink(state.active, state.lists[state.active].name);
+    try {
+      await navigator.clipboard.writeText(link);
+      AppToasterTop.show({ message: t('linkCopied') });
+    } catch {
+      AppToasterTop.show({ message: t('linkDidntCopied'), intent: 'warning' });
     }
   };
 
@@ -979,6 +1075,16 @@ export default function ShoppingList(props: IDarkThemeProps) {
                 />
               ) : (
                 <H1>{`${state.lists[state.active].name} Shopping List`}</H1>
+              )}
+              {!authenticated && state.active !== '' && (
+                <Callout intent="primary" icon="mobile-phone" className="shopping-list-app-hint">
+                  <p>{t('sharedListAppHint')}</p>
+                  <Button
+                    icon="duplicate"
+                    text={t('copyLink')}
+                    onClick={() => void copySharedListLink()}
+                  />
+                </Callout>
               )}
               {!mobile && (
                 <div className="edit-container">

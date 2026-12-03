@@ -131,5 +131,11 @@
   "shoppingListName": "{{name}} Shopping List",
   "loggedOut": "You have been logged out",
   "loadingRecipes": "Loading Recipes...",
-  "migratedShoppingLists": "The list of shoppinglists has been uploaded and will now sync between devices."
+  "migratedShoppingLists": "The list of shoppinglists has been uploaded and will now sync between devices.",
+  "addSharedList": "Add shared shopping list",
+  "addSharedListBody": "Paste the link of a shopping list that was shared with you.",
+  "addSharedListPlaceholder": "https://…/shoppingLists/…",
+  "addSharedListInvalid": "This is not a shopping list link.",
+  "sharedListAppHint": "Using the app on your home screen? Copy this link, open the app and add it via the link button next to the shopping list name.",
+  "copyLink": "Copy link"
 }
