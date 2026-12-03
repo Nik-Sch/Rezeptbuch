@@ -14,7 +14,6 @@ logger.setLevel(logging.INFO)
 
 
 class Database:
-
     __recipeFields = {
         "id": fields.Integer,
         "title": fields.String,

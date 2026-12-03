@@ -25,7 +25,7 @@ The api restores its **DB schema from a private backup repo** (`$BACKUP_REPO`) o
 ## Per-project commands
 - client: `npm run build` (`tsc && vite build`), `lint`, `format:check`, `start` (Vite :5173, proxies `/api`→:3040).
 - server: `npm run build` (`tsc`), `lint`, `format:check`.
-- api: `uv sync`; CI gates = `uv run black --check . && isort --check . && pyright && flake8 && pytest`. After dep bumps, run `black .`/`isort .` to apply, then `uv lock`. Docker images and CI set `UV_LOCKED=1`, so a stale `uv.lock` fails the build — always commit the re-locked file. The images install into `/opt/venv` (outside the dev bind mount).
+- api: `uv sync`; CI gates = `uv run ruff format --check . && ruff check . && pyright && pytest`. After dep bumps, run `ruff format .`/`ruff check --fix .` to apply, then `uv lock`. Docker images and CI set `UV_LOCKED=1`, so a stale `uv.lock` fails the build — always commit the re-locked file. The images install into `/opt/venv` (outside the dev bind mount).
 
 ## E2E / visual tests (`ui/client/e2e`, see its README)
 - Playwright, two projects: **desktop** (1280×1100) and **mobile** (390×1100, `mobile.spec.ts`). The app's mobile layout triggers at width/height ≤700px.

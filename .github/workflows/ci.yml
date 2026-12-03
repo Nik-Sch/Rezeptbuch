@@ -111,13 +111,11 @@ jobs:
           python-version: "3.15"
       - name: install deps
         run: uv sync
-      - name: black
-        run: uv run black --check .
-      - name: isort
-        run: uv run isort --check .
+      - name: ruff format
+        run: uv run ruff format --check .
+      - name: ruff check
+        run: uv run ruff check .
       - name: pyright
         run: uv run pyright
-      - name: flake8
-        run: uv run flake8
       - name: pytest
         run: uv run pytest

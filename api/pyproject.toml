@@ -27,12 +27,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pyright>=1.1.414,<2",
-    "isort>=9.0.2,<10",
-    "black>=26.10.1,<27",
-    "flake8>=7.4.1,<8",
-    "flake8-bugbear>=26.9.30,<27",
-    "flake8-pyproject>=1.2.4,<2",
     "pytest>=9.1.1,<10",
+    "ruff>=0.17.6",
 ]
 
 [tool.uv]
@@ -42,15 +38,12 @@ package = false
 testpaths = ["tests"]
 pythonpath = ["."]
 
-[tool.isort]
-profile = "black"
-
 [tool.pyright]
 typeCheckingMode = "standard"
 exclude = ["util.py"]
 reportUnknownMemberType = false
 reportMissingTypeStubs = false
 
-[tool.flake8]
-extend-exclude = ['.venv']
-ignore = ['E203', 'F541', 'F405', 'F403', 'E501', 'W503']
+[tool.ruff.lint]
+select = ["E", "W", "F", "B", "I"]
+ignore = ["F541", "F403", "F405", "E501"]
