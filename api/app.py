@@ -733,12 +733,11 @@ class ImageListAPI(Resource):
 
 
 class ImageAPI(Resource):
-
     def get(self, name: str):
         try:
             w = int(request.args["w"])  # type: ignore
             h = int(request.args["h"])  # type: ignore
-        except (KeyError, ValueError):
+        except KeyError, ValueError:
             return send_from_directory(IMAGE_FOLDER, name)
 
         try:
@@ -752,7 +751,7 @@ class ImageAPI(Resource):
                 im.save(output, format="JPEG")
             output.seek(0)
             return send_file(output, download_name="img.jpg", mimetype="image/jpeg")
-        except (IOError, Image.DecompressionBombError):
+        except IOError, Image.DecompressionBombError:
             abort(404)
 
     def delete(self, name: str):

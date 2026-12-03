@@ -14,7 +14,6 @@ logger.setLevel(logging.INFO)
 
 
 class Database:
-
     __recipeFields = {
         "id": fields.Integer,
         "title": fields.String,
@@ -131,7 +130,8 @@ class Database:
                 "SELECT * FROM `recipe`  WHERE `id` = %s;",
                 [recipeId],
             )
-            return marshal(cur.fetchone(), self.__recipeFields)
+            row = cur.fetchone()
+            return None if row is None else marshal(row, self.__recipeFields)
         finally:
             conn.close()
 

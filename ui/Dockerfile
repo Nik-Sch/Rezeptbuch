@@ -1,29 +1,22 @@
-
-# Stage 1 - the build process
-FROM node:24-alpine AS build-deps
+FROM node:24-alpine AS client-build
 WORKDIR /usr/src/app
-# Installs latest Chromium (63) package.
-RUN apk update && apk upgrade && \
-  apk add --no-cache \
-  chromium \
-  nss \
-  git \
-  python3 \
-  make \
-  g++
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-
 COPY client/package.json client/package-lock.json ./
 RUN npm ci
 COPY client ./
 RUN npm run build
 
-# Stage 2 - the production environment
-FROM node:24-alpine
+FROM node:24-alpine AS server-build
 WORKDIR /usr/src/app
 COPY server/package.json server/package-lock.json ./
-RUN npm ci --production
+RUN npm ci
 COPY server ./
 RUN npm run build
-COPY --from=build-deps /usr/src/app/dist /usr/src/app/static
+
+FROM node:24-alpine
+WORKDIR /usr/src/app
+ENV NODE_ENV=production
+COPY server/package.json server/package-lock.json ./
+RUN npm ci --omit=dev
+COPY --from=server-build /usr/src/app/build ./build
+COPY --from=client-build /usr/src/app/dist ./static
 CMD ["npm", "run", "start"]
