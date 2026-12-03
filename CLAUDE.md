@@ -45,6 +45,7 @@ The api restores its **DB schema from a private backup repo** (`$BACKUP_REPO`) o
 
 ## CI (`.github/workflows/ci.yml`)
 Jobs: `ui` (client+server lint/build/format), `python-api` (3.15 lint/type/format/test), and **`e2e`** — brings up a self-contained backend from `ci/docker-compose.ci.yml` (schema-seeded ephemeral MariaDB via `ci/schema.sql`+`ci/seed.sql`; placeholder `ui` so nginx starts), serves the client with Vite, runs Playwright in the pinned image.
+On green pushes to `main`, `images` pushes `ghcr.io/nik-sch/rezeptbuch-{api,ui,proxy}:<sha>` and `deploy` ssh-triggers `deploy/deploy.sh` on the server (see `deploy/README.md`). Prod `docker-compose.yml` therefore uses `image:` (tag `${TAG}`), not `build:`.
 
 ## Conventions
 - Branch + PR for changes; **don't merge** — the maintainer approves/merges.
