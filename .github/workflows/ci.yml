@@ -97,34 +97,27 @@ jobs:
           retention-days: 7
 
   python-api:
-    strategy:
-      matrix:
-        python-version: ["3.12", "3.13"]
-        poetry-version: ["2.1.2"]
     runs-on: ubuntu-latest
+    env:
+      UV_LOCKED: 1
+    defaults:
+      run:
+        working-directory: api
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v10
         with:
-          python-version: ${{ matrix.python-version }}
-      - uses: abatilo/actions-poetry@v3
-        with:
-          poetry-version: ${{ matrix.poetry-version }}
+          version: "0.13.9"
+          python-version: "3.15"
       - name: install deps
-        run: poetry install
-        working-directory: api
+        run: uv sync
       - name: black
-        run: poetry run black --check .
-        working-directory: api
+        run: uv run black --check .
       - name: isort
-        run: poetry run isort --check .
-        working-directory: api
+        run: uv run isort --check .
       - name: pyright
-        run: poetry run pyright
-        working-directory: api
+        run: uv run pyright
       - name: flake8
-        run: poetry run flake8
-        working-directory: api
+        run: uv run flake8
       - name: pytest
-        run: poetry run pytest
-        working-directory: api
+        run: uv run pytest
