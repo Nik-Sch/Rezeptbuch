@@ -22,11 +22,19 @@ async function stripImages(page: Page): Promise<string[]> {
   return srcs.map((src) => src.replace(/^\/api\/images\/([^?]+).*$/, '$1'));
 }
 
+/** Drags the second thumbnail to the front (keyboard dragging of @hello-pangea/dnd). */
+async function makeSecondMain(page: Page) {
+  await page.locator('.image-strip .strip-thumbnail').nth(1).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Space');
+}
+
 test.describe('recipe images', () => {
   // Reaches the new-recipe page by client-side navigation (a direct load of
   // /recipes/new is intercepted by the SSR server's meta-injection route, which
   // 404s on the non-existent "new" id). Never saves.
-  test('uploads several images at once and picks the main image', async ({ page }) => {
+  test('uploads several images at once and drags one to be the main image', async ({ page }) => {
     await page.goto('/');
     await page.locator('a[href="/recipes/new"]').click();
     await expect(page).toHaveURL(/\/recipes\/new$/);
@@ -40,8 +48,8 @@ test.describe('recipe images', () => {
     await expect(thumbnails.first()).toHaveClass(/\bmain\b/);
     const [first, second] = await stripImages(page);
 
-    await page.getByRole('button', { name: 'Make main image', exact: true }).click();
-    expect(await stripImages(page)).toEqual([second, first]);
+    await makeSecondMain(page);
+    await expect.poll(() => stripImages(page)).toEqual([second, first]);
     await expect(page.locator('img.main-image')).toHaveAttribute('src', new RegExp(second));
   });
 
@@ -66,7 +74,7 @@ test.describe('recipe images', () => {
         });
       }).toPass({ timeout: 15000 });
 
-      await page.getByRole('button', { name: 'Make main image', exact: true }).click();
+      await makeSecondMain(page);
       await page.getByRole('button', { name: 'Save recipe' }).click();
       await expect(page.getByRole('button', { name: 'Edit recipe' })).toBeVisible();
 

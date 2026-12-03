@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Icon, Tooltip } from '@blueprintjs/core';
+import { Button } from '@blueprintjs/core';
 import { DragDropContext, Draggable, Droppable, DropResult } from '@hello-pangea/dnd';
 import { useTranslation } from 'react-i18next';
 import classNames from 'classnames';
@@ -12,7 +12,7 @@ interface IImageStripProps {
   images: string[];
   /** view mode: open the image */
   onImageClick?: (index: number) => void;
-  /** edit mode: reorder (first = main), remove and add */
+  /** edit mode: drag to reorder (first = main), remove and add */
   setImages?: (images: string[]) => void;
   onAddFiles?: React.ChangeEventHandler<HTMLInputElement>;
   canAdd?: boolean;
@@ -74,20 +74,6 @@ export function ImageStrip(props: IImageStripProps) {
                     {...dragProvided.dragHandleProps}
                   >
                     <MyImage image={image} size={THUMBNAIL_SIZE} fallback={false} />
-                    {index === 0 ? (
-                      <Tooltip content={t('mainImage')} className="strip-action strip-main">
-                        <Icon icon="star" intent="warning" />
-                      </Tooltip>
-                    ) : (
-                      <Button
-                        className="strip-action strip-main"
-                        size="small"
-                        icon="star-empty"
-                        title={t('makeMainImage')}
-                        aria-label={t('makeMainImage')}
-                        onClick={() => setImages(moveImage(props.images, index, 0))}
-                      />
-                    )}
                     <Button
                       className="strip-action strip-remove"
                       size="small"
