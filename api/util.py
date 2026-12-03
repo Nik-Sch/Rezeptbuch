@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 
 import pymysql
 from flask import make_response
@@ -11,6 +12,12 @@ from rich.logging import RichHandler
 logger = logging.getLogger("recipes.util")
 logger.handlers = [RichHandler(logging.INFO, markup=True, console=Console(width=250))]
 logger.setLevel(logging.INFO)
+
+IMAGE_NAME_RE = re.compile(r"[0-9A-Za-z_-]+\.jpe?g", re.IGNORECASE)
+
+
+def isValidImageName(name: str) -> bool:
+    return IMAGE_NAME_RE.fullmatch(name) is not None
 
 
 class Database:
@@ -197,7 +204,16 @@ class Database:
             )
             try:
                 img = cur.fetchone()["image"]
-                if os.path.exists(IMAGE_FOLDER + img):
+                cur.execute(
+                    "SELECT COUNT(*) as c FROM `recipe` WHERE `image` = %s AND `id` != %s;",
+                    [img, _id],
+                )
+                sharedWithOtherRecipe = cur.fetchone()["c"] > 0
+                if (
+                    isValidImageName(img)
+                    and not sharedWithOtherRecipe
+                    and os.path.exists(IMAGE_FOLDER + img)
+                ):
                     os.remove(IMAGE_FOLDER + img)
             except Exception as e:
                 logger.info(e)
@@ -206,6 +222,22 @@ class Database:
             )
         finally:
             conn.commit()
+            conn.close()
+
+    def getImageReferences(self, username, image):
+        """Return how many recipes of the user and of other users use the image."""
+        conn, userId, _ = self.connect(username)
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT COALESCE(SUM(`userId` = %s), 0) as own, "
+                "COALESCE(SUM(`userId` != %s), 0) as other "
+                "FROM `recipe` WHERE `image` = %s;",
+                [userId, userId, image],
+            )
+            res = cur.fetchone()
+            return int(res["own"]), int(res["other"])
+        finally:
             conn.close()
 
     def getComments(self, username, lastChecksum):
