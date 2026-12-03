@@ -8,6 +8,7 @@ import re
 import threading
 from datetime import timedelta
 from typing import Any, Literal, OrderedDict, cast
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import pymysql
@@ -33,7 +34,7 @@ from pywebpush import webpush
 from rich.console import Console
 from rich.logging import RichHandler
 
-from util import Database
+from util import Database, isValidImageName
 
 assert "FLASK_KEY" in os.environ, "Missing env variable FLASK_KEY"
 assert "EXPRESS_SECRET" in os.environ, "Missing env variable EXPRESS_SECRET"
@@ -54,6 +55,8 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Strict"
 app.config["SESSION_COOKIE_SECURE"] = True
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=365)
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 365 * 24 * 60 * 60
+# largest request is an image upload; keep in sync with proxy/nginx.conf
+app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
 
 
 api = Api(app)
@@ -73,6 +76,10 @@ redisShoppingListDB = redis.StrictRedis(
     max_connections=256,
     **REDIS_KWARGS,
 )
+# login throttling and image uploaders
+redisSecurityDB = redis.StrictRedis(
+    host="redis", port=6379, db=3, decode_responses=True, **REDIS_KWARGS
+)
 
 # Shared shopping lists are referenced by a client-generated UUID. We match that
 # format so a shared id can never collide with a private list (keyed by the bare
@@ -91,12 +98,37 @@ logger.handlers = [RichHandler(logging.INFO, markup=True, console=Console(width=
 logger.setLevel(logging.INFO)
 
 
+MAX_USERNAME_BYTES = 255  # user.user is varchar(255)
+MAX_SHOPPING_LIST_ITEMS = 1000
+MAX_SHOPPING_LIST_ITEM_BYTES = 4096
+
+LOGIN_MAX_FAILURES = 10
+LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+# verified when the user doesn't exist, so response time doesn't reveal usernames
+DUMMY_PASSWORD_HASH = pbkdf2_sha256.hash(str(uuid4()))
+
+
+def loginFailureKey(username: str) -> str:
+    # MariaDB compares usernames case- and trailing-space-insensitively
+    return f"loginFailures:{username.rstrip(' ').casefold()}"
+
+
 @auth.verify_password
 def verify_password(username: str, password: str):
-    hash = db.getPasswordHash(username)
-    if hash is None:
+    key = loginFailureKey(username)
+    failures = redisSecurityDB.get(key)
+    if failures is not None and int(failures) >= LOGIN_MAX_FAILURES:
+        logger.warning("login throttled for %r", username)
         return False
-    return pbkdf2_sha256.verify(password, hash)
+    hash = db.getPasswordHash(username)
+    valid = pbkdf2_sha256.verify(password, hash or DUMMY_PASSWORD_HASH)
+    if hash is not None and valid:
+        return True
+    pipe = redisSecurityDB.pipeline()
+    pipe.incr(key)
+    pipe.expire(key, LOGIN_FAILURE_WINDOW_SECONDS, nx=True)
+    pipe.execute()
+    return False
 
 
 # remove the www-authenticate header to avoid browsers opening basic auth dialogs
@@ -252,9 +284,17 @@ def shoppinglist_stream(list_id: str):
 def verifyShoppingListJson(requestJson: Any | None):
     if not isinstance(requestJson, list):
         return make_response(jsonify({"error": "Expected an array"}), 400)
+    if len(requestJson) > MAX_SHOPPING_LIST_ITEMS:
+        return make_response(jsonify({"error": "Too many elements"}), 413)
     for item in requestJson:
-        if "id" not in item:
+        if not isinstance(item, dict):
+            return make_response(
+                jsonify({"error": "Each element must be an object"}), 400
+            )
+        if not isinstance(item.get("id"), str):
             return make_response(jsonify({"error": "Each element requires id"}), 400)
+        if len(json.dumps(item)) > MAX_SHOPPING_LIST_ITEM_BYTES:
+            return make_response(jsonify({"error": "Element too large"}), 413)
         if "text" not in item:
             return make_response(jsonify({"error": "Each element requires text"}), 400)
         if "checked" not in item:
@@ -283,6 +323,10 @@ def handleShoppingList(list_id: str):
         verify = verifyShoppingListJson(requestJson)
         if verify is not True:
             return verify
+        existing = set(cast(list, redisShoppingListDB.hkeys(list_id)))
+        newIds = {item["id"] for item in requestJson} - existing
+        if len(existing) + len(newIds) > MAX_SHOPPING_LIST_ITEMS:
+            return make_response(jsonify({"error": "Shopping list is full"}), 413)
         for item in requestJson:
             redisShoppingListDB.hset(list_id, item["id"], json.dumps(item))
     elif request.method == "DELETE":
@@ -338,6 +382,41 @@ def get_push_public_key():
     return make_response(jsonify({"public_key": os.environ["PUSH_PUBLIC_KEY"]}), 200)
 
 
+# The api POSTs to subscription endpoints, so only the browsers' push services
+# are allowed (otherwise a subscription could target internal hosts).
+PUSH_SERVICE_HOSTS = (
+    "fcm.googleapis.com",
+    "updates.push.services.mozilla.com",
+    "web.push.apple.com",
+)
+PUSH_SERVICE_HOST_SUFFIXES = (".notify.windows.com", ".push.apple.com")
+
+
+def isValidPushSubscription(sub: Any) -> bool:
+    if not isinstance(sub, dict):
+        return False
+    keys = sub.get("keys")
+    if not isinstance(keys, dict) or not all(
+        isinstance(keys.get(k), str) for k in ("p256dh", "auth")
+    ):
+        return False
+    endpoint = sub.get("endpoint")
+    if not isinstance(endpoint, str):
+        return False
+    try:
+        url = urlsplit(endpoint)
+        port = url.port
+    except ValueError:
+        return False
+    host = url.hostname or ""
+    return (
+        url.scheme == "https"
+        and port is None
+        and url.username is None
+        and (host in PUSH_SERVICE_HOSTS or host.endswith(PUSH_SERVICE_HOST_SUFFIXES))
+    )
+
+
 def notifyNewRecipe(recipe: OrderedDict[str, Any], exclude: int, author: str):
     logger.info(f"sending notifications, but not to {exclude=}")
     groups = db.getUserGroups()
@@ -350,6 +429,8 @@ def notifyNewRecipe(recipe: OrderedDict[str, Any], exclude: int, author: str):
             # only notify subscribers in the same group as the recipe's author
             if groups.get(value.get("userName")) != authorGroup:
                 continue
+            if not isValidPushSubscription(value["sub"]):
+                raise ValueError("push endpoint not allowed")
             webpush(
                 subscription_info=value["sub"],
                 data=json.dumps(recipe),
@@ -368,7 +449,7 @@ def addSubscription():
     if userName is None:
         return unauthorized()
     requestData = request.json
-    if requestData is not None and "endpoint" in requestData and "keys" in requestData:
+    if isValidPushSubscription(requestData):
         sessionId = sessionGet("id", -1)
         subscription = {}
         subscription["sub"] = requestData
@@ -425,9 +506,30 @@ class UserListAPI(Resource):
             location="json",
         )
         args = reqParser.parse_args()
-        if len(args["username"]) < 3:
+        username: str = args["username"]
+        if len(username) < 3:
             return make_response(
                 jsonify({"message": "The username is too short (3 chars minimum)."}),
+                400,
+            )
+        if len(username.encode()) > MAX_USERNAME_BYTES:
+            return make_response(
+                jsonify({"message": "The username is too long."}),
+                400,
+            )
+        # ':' would let a username address other redis keys (session:, shared:, ...)
+        if (
+            username != username.strip()
+            or ":" in username
+            or not username.isprintable()
+        ):
+            return make_response(
+                jsonify(
+                    {
+                        "message": "The username must not contain ':', control "
+                        "characters or leading/trailing spaces."
+                    }
+                ),
                 400,
             )
         if len(args["password"]) < 8:
@@ -435,7 +537,7 @@ class UserListAPI(Resource):
                 jsonify({"message": "The password is too short (8 chars minimum)."}),
                 400,
             )
-        if db.addUser(args["username"], args["password"]):
+        if db.addUser(username, args["password"]):
             return make_response(jsonify({}), 200)
         else:
             return make_response(
@@ -563,6 +665,8 @@ class RecipeListAPI(Resource):
         if not db.hasWriteAccess(userName):
             return make_response(jsonify({"error": "no write access"}), 403)
         args = self.reqparse.parse_args()
+        if args["image"] and not isValidImageName(args["image"]):
+            return make_response(jsonify({"error": "Invalid image"}), 400)
         result = db.insertRecipe(
             userName,
             args["title"],
@@ -637,6 +741,8 @@ class RecipeAPI(Resource):
         if not db.hasWriteAccess(userName):
             return make_response(jsonify({"error": "no write access"}), 403)
         args = self.reqparse.parse_args()
+        if args["image"] and not isValidImageName(args["image"]):
+            return make_response(jsonify({"error": "Invalid image"}), 400)
         result = db.updateRecipe(
             recipeId,
             userName,
@@ -693,6 +799,7 @@ class CategoryListAPI(Resource):
 
 # images
 IMAGE_FOLDER = "../images/"
+IMAGE_UPLOADER_TTL_SECONDS = 7 * 24 * 60 * 60
 
 # guard against decompression-bomb images (PIL raises DecompressionBombError above)
 Image.MAX_IMAGE_PIXELS = 64_000_000
@@ -723,6 +830,10 @@ class ImageListAPI(Resource):
                 except (ValueError, OSError) as e:
                     logger.error(e)
                     jpg.save(IMAGE_FOLDER + name)
+                # lets the uploader delete it before it is saved in a recipe
+                redisSecurityDB.set(
+                    f"imageUploader:{name}", userName, ex=IMAGE_UPLOADER_TTL_SECONDS
+                )
                 response = jsonify({"name": name})
                 response.status_code = 201
                 response.autocorrect_location_header = False
@@ -734,6 +845,9 @@ class ImageListAPI(Resource):
 
 class ImageAPI(Resource):
     def get(self, name: str):
+        # the image directory is the backup repo (backup.sql, .git, ...)
+        if not isValidImageName(name):
+            abort(404)
         try:
             w = int(request.args["w"])  # type: ignore
             h = int(request.args["h"])  # type: ignore
@@ -760,9 +874,15 @@ class ImageAPI(Resource):
             return unauthorized()
         if not db.hasWriteAccess(userName):
             return make_response(jsonify({"error": "no write access"}), 403)
-        if not os.path.exists(IMAGE_FOLDER + name):
+        if not isValidImageName(name) or not os.path.exists(IMAGE_FOLDER + name):
             return make_response("", 404)
+        # names are content hashes, so several recipes may share one file
+        ownRefs, otherRefs = db.getImageReferences(userName, name)
+        uploader = redisSecurityDB.get(f"imageUploader:{name}")
+        if otherRefs > 0 or (ownRefs == 0 and uploader != userName):
+            return make_response(jsonify({"error": "not your image"}), 403)
         os.remove(IMAGE_FOLDER + name)
+        redisSecurityDB.delete(f"imageUploader:{name}")
         return make_response(jsonify(), 200)
 
 
