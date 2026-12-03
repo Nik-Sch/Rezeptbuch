@@ -9,8 +9,8 @@ Every push to `main` that passes CI does the following:
 ## One-time setup
 
 **GitHub** (repo → Settings):
-- Create an environment named `production`. Optionally restrict it to the `main` branch.
-- Add these secrets (to the repo or the environment):
+- Environment `production` exists and only accepts deployments from `main`.
+- Add these as **environment** secrets, not repo secrets, so that a workflow on any other branch can't read them:
   - `DEPLOY_SSH_KEY`: the private key from `ssh-keygen -t ed25519 -f deploy_key -N '' -C github-deploy`
   - `DEPLOY_KNOWN_HOSTS`: the output of `ssh-keyscan <host>`
   - `DEPLOY_TARGET`: `<user>@<host>`
