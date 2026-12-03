@@ -129,5 +129,11 @@
   "shoppingListNoShare": "Du musst eine neue Einkaufsliste erstellen, um sie zu teilen",
   "shoppingListShare": "Teile die Einkaufsliste mit allen",
   "shoppingListName": "{{name}} Einkaufsliste",
-  "migratedShoppingLists": "Die Liste an Einkaufslisten wurde aktualisiert und synchronisiert sich jetzt zwischen verschiedenen Geräten."
+  "migratedShoppingLists": "Die Liste an Einkaufslisten wurde aktualisiert und synchronisiert sich jetzt zwischen verschiedenen Geräten.",
+  "addSharedList": "Geteilte Einkaufsliste hinzufügen",
+  "addSharedListBody": "Füge den Link einer Einkaufsliste ein, die mit dir geteilt wurde.",
+  "addSharedListPlaceholder": "https://…/shoppingLists/…",
+  "addSharedListInvalid": "Das ist kein Einkaufslisten-Link.",
+  "sharedListAppHint": "Du nutzt die App auf dem Home-Bildschirm? Kopiere diesen Link, öffne die App und füge ihn über den Link-Knopf neben dem Namen der Einkaufsliste hinzu.",
+  "copyLink": "Link kopieren"
 }
