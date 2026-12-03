@@ -8,6 +8,14 @@
     padding: 5px;
   }
 }
+// wrap long URLs on narrow screens
+.description-url {
+  overflow-wrap: anywhere;
+  .description-url-icon {
+    margin-left: 5px;
+    vertical-align: baseline;
+  }
+}
 .recipe-container-mobile {
   .description {
     textarea {

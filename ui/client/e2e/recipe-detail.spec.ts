@@ -23,6 +23,31 @@ test.describe('recipe detail', () => {
     });
   });
 
+  test('description URLs are clickable links in view mode', async ({ page }) => {
+    const title = 'E2E Linked Description';
+    const categoryId = await getSeedCategoryId(page.request);
+    const id = await createRecipe(page.request, {
+      title,
+      categoryId,
+      ingredients: '1 thing',
+      description: 'From https://example.com/a?b=1#12. Also see www.example.org, done.',
+    });
+    try {
+      await page.goto(`/recipes/${id}`);
+      const description = page.locator('.description');
+      const first = description.getByRole('link', { name: 'https://example.com/a?b=1#12' });
+      await expect(first).toHaveAttribute('href', 'https://example.com/a?b=1#12');
+      await expect(first).toHaveAttribute('target', '_blank');
+      await expect(description.getByRole('link', { name: 'www.example.org' })).toHaveAttribute(
+        'href',
+        'https://www.example.org',
+      );
+      await expect(description.getByRole('link')).toHaveCount(2);
+    } finally {
+      await deleteRecipe(page.request, id);
+    }
+  });
+
   // Regression: a long title must wrap cleanly (no ellipsis truncation) and must never
   // crop the Share/Edit/Delete action buttons. Asserted via layout invariants rather
   // than a screenshot: the exact wrap points shift by ~1 line depending on whether a

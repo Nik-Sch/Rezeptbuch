@@ -6,7 +6,7 @@ import {
   QueryList,
   ItemPredicate,
 } from '@blueprintjs/select';
-import { TextAreaProps, Classes, MenuItem, Tooltip, PopoverNext } from '@blueprintjs/core';
+import { TextAreaProps, Classes, Icon, MenuItem, Tooltip, PopoverNext } from '@blueprintjs/core';
 import classNames from 'classnames';
 
 import './DescriptionTextArea.scss';
@@ -199,22 +199,42 @@ export default function DescriptionTextArea(props: IDescriptionTextAreaProps) {
     );
   };
 
-  const highlightRecipeRef = (text: string) => {
+  // Renders `#<id>` as recipe links and http(s)/www URLs as external links.
+  const linkify = (text: string) => {
     let lastIndex = 0;
-    const regexp = /#(\d+)/g;
+    // URLs come first so a fragment like `page#12` isn't taken as a recipe ref.
+    const regexp = /(\b(?:https?:\/\/|www\.)[^\s<>"]+)|#(\d+)/gi;
     const tokens: React.ReactNode[] = [];
     while (true) {
       const match = regexp.exec(text);
       if (!match) {
         break;
       }
-      const length = match[0].length;
-      const before = text.slice(lastIndex, regexp.lastIndex - length);
+      const before = text.slice(lastIndex, match.index);
       if (before.length > 0) {
         tokens.push(before);
       }
       lastIndex = regexp.lastIndex;
-      const matchedRecipe = recipes.find((r) => r.id === parseInt(match[1]));
+      if (match[1]) {
+        // keep sentence punctuation after a URL out of the link
+        const url = match[1].replace(/[.,;:!?)\]'"]+$/, '');
+        lastIndex = match.index + url.length;
+        regexp.lastIndex = lastIndex;
+        tokens.push(
+          <a
+            key={lastIndex}
+            href={/^https?:\/\//i.test(url) ? url : `https://${url}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="description-url"
+          >
+            {url}
+            <Icon icon="share" size={12} className="description-url-icon" />
+          </a>,
+        );
+        continue;
+      }
+      const matchedRecipe = recipes.find((r) => r.id === parseInt(match[2]));
       if (matchedRecipe) {
         const tooltipContent = (
           <>
@@ -225,7 +245,7 @@ export default function DescriptionTextArea(props: IDescriptionTextAreaProps) {
         );
         tokens.push(
           <Tooltip key={lastIndex} content={tooltipContent} position="top">
-            <Link to={`/recipes/${match[1]}`}>{match[0]}</Link>
+            <Link to={`/recipes/${match[2]}`}>{match[0]}</Link>
           </Tooltip>,
         );
       } else {
@@ -374,7 +394,7 @@ export default function DescriptionTextArea(props: IDescriptionTextAreaProps) {
           padding: mobile ? '10px' : undefined,
         }}
       >
-        {hasValue ? highlightRecipeRef(value ?? '') : textAreaProps.placeholder}
+        {hasValue ? linkify(value ?? '') : textAreaProps.placeholder}
       </span>
     </div>
   );
