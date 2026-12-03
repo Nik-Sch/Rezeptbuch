@@ -30,7 +30,11 @@ services:
       - redis
 
   ui:
-    build: ./ui
+    build:
+      context: ./ui
+      args:
+        # GIT_SHA=$(git rev-parse --short HEAD) docker compose ... build ui
+        - GIT_SHA
     restart: always
     depends_on:
       - api

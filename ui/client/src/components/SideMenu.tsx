@@ -12,6 +12,7 @@ import classNames from 'classnames';
 import { DarkModeSwitch } from './helpers/DarkModeSwitch';
 import { LanguageSelect } from './helpers/LanguageSelect';
 import LogoutButton from './helpers/LogoutButton';
+import { AppVersion } from './helpers/AppVersion';
 
 export type Counts = Record<number, number>;
 
@@ -98,6 +99,7 @@ export default function SideMenu(props: ISideMenuProps) {
 
         {typeof props.children !== 'undefined' && <Divider className="menu-item" />}
         {props.children}
+        <AppVersion />
       </div>
     </div>
   );

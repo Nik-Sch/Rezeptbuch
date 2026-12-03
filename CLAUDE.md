@@ -19,6 +19,7 @@ Compact working notes for this repo (a recipe app: React client + Express SSR + 
 ```
 docker compose -f docker-compose-dev.yml up -d   # db, redis, api, ui, proxy → http://localhost:3040
 ```
+The `ui` image shows `GIT_SHA` as its version (`GIT_SHA=$(git rev-parse --short HEAD) docker compose -f docker-compose-dev.yml build ui`, else `unknown`); Vite builds read it from git (`<sha>-dirty` when uncommitted). E2E screenshots hide it via `e2e/screenshot.css`. Recreating the dev `api` container drops its image folder (no volume) and re-restores the DB from the backup repo.
 Needs `db.env`, `api/.env`, `ui/.env` (gitignored; already present locally). MariaDB + Redis required.
 The api restores its **DB schema from a private backup repo** (`$BACKUP_REPO`) on first start — there is **no in-repo schema/migrations**.
 

@@ -141,6 +141,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.svc }}
+          build-args: GIT_SHA=${{ github.sha }}
           push: true
           tags: |
             ghcr.io/nik-sch/rezeptbuch-${{ matrix.svc }}:${{ github.sha }}
