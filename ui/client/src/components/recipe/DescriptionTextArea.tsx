@@ -6,7 +6,7 @@ import {
   QueryList,
   ItemPredicate,
 } from '@blueprintjs/select';
-import { TextAreaProps, Classes, MenuItem, Tooltip, PopoverNext } from '@blueprintjs/core';
+import { TextAreaProps, Classes, Icon, MenuItem, Tooltip, PopoverNext } from '@blueprintjs/core';
 import classNames from 'classnames';
 
 import './DescriptionTextArea.scss';
@@ -229,6 +229,7 @@ export default function DescriptionTextArea(props: IDescriptionTextAreaProps) {
             className="description-url"
           >
             {url}
+            <Icon icon="share" size={12} className="description-url-icon" />
           </a>,
         );
         continue;

@@ -11,6 +11,10 @@
 // wrap long URLs on narrow screens
 .description-url {
   overflow-wrap: anywhere;
+  .description-url-icon {
+    margin-left: 2px;
+    vertical-align: baseline;
+  }
 }
 .recipe-container-mobile {
   .description {
