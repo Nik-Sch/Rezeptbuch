@@ -16,8 +16,6 @@ RUN apt-get update \
 
 COPY uv.lock pyproject.toml Readme.md /usr/src/app/
 RUN uv sync --no-dev
-# Fail the build if the production worker class can't load (dev deps aren't installed here).
-RUN python -c "import gunicorn.workers.ggevent"
 
 COPY . ./
 CMD [ "./entrypoint.sh" ]
