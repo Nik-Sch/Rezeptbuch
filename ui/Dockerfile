@@ -4,8 +4,8 @@ COPY client/package.json client/package-lock.json ./
 RUN npm ci
 COPY client ./
 # no .git in the build context, so the version comes in as an argument
-ARG GIT_SHA=unknown
-RUN GIT_SHA=$GIT_SHA npm run build
+ARG APP_VERSION=unknown
+RUN APP_VERSION=$APP_VERSION npm run build
 
 FROM node:24-alpine AS server-build
 WORKDIR /usr/src/app

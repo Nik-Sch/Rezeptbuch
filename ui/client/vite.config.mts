@@ -3,11 +3,10 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'child_process';
 
-/** GIT_SHA (docker/CI builds have no .git), else `<sha>[-dirty]` from git. */
+/** APP_VERSION (docker/CI builds have no .git), else `<sha>[-dirty]` from git. */
 function appVersion(): string {
-  const sha = process.env.GIT_SHA;
-  if (sha) {
-    return /^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha;
+  if (process.env.APP_VERSION) {
+    return process.env.APP_VERSION;
   }
   try {
     const head = execSync('git rev-parse --short HEAD').toString().trim();
