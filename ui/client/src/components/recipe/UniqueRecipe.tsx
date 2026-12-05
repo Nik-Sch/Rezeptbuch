@@ -80,7 +80,7 @@ export default function UniqueRecipe(props: IDarkThemeProps) {
           )}
         </MobileHeader>
         <div className="recipe-container-mobile">
-          <ImagePart recipe={recipe} editable={false} className="image" />
+          <ImagePart images={recipe.images} editable={false} className="image" />
           <div className="text-wrapper">
             <H2 className={classNames(loaded ? '' : Classes.SKELETON, 'title')}>
               <span>{recipe.title}</span>
@@ -212,7 +212,7 @@ export default function UniqueRecipe(props: IDarkThemeProps) {
                       setIngredients={() => undefined}
                     />
                   </div>
-                  <ImagePart recipe={recipe} editable={false} className="image" />
+                  <ImagePart images={recipe.images} editable={false} className="image" />
                 </div>
                 <H4
                   className={classNames(Classes.INTENT_PRIMARY, Classes.ICON, 'description-title')}

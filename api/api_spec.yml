@@ -391,9 +391,9 @@ paths:
         '404':
           $ref: '#/components/responses/error'
     delete:
-      description: Delete the image
+      description: Delete an image that no recipe uses (e.g. uploaded, then discarded)
       responses:
-        '200':
+        '204':
           description: Image deleted
         '401':
           $ref: '#/components/responses/error'
@@ -606,8 +606,12 @@ components:
           type: string
         description:
           type: string
-        image:
-          type: string
+        images:
+          type: array
+          maxItems: 10
+          description: Image names; the first is the main image. Omit on update to keep them.
+          items:
+            type: string
         date:
           type: string
           format: date-time

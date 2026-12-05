@@ -26,7 +26,7 @@ export const emptyRecipe: IRecipe & IRecipeWithIngredientId = {
   description: '',
   date: '',
   id: -1,
-  image: '',
+  images: [],
   user: {
     id: -1,
     readOnly: true,
@@ -61,7 +61,8 @@ export interface IRecipe {
   category: ICategory;
   ingredients: string[];
   description: string;
-  image: string;
+  /** image names, the first is the main image */
+  images: string[];
   date: string;
   id: number;
   user: IUser;
@@ -76,7 +77,8 @@ export interface IRecipeWithIngredientId {
   category: ICategory;
   ingredients: IIngredient[];
   description: string;
-  image: string;
+  /** image names, the first is the main image */
+  images: string[];
   date: string;
   id: number;
   user: IUser;
@@ -88,7 +90,8 @@ interface IApiRecipe {
   categoryId: number;
   ingredients: string;
   description: string;
-  image: string;
+  /** image names, the first is the main image */
+  images: string[];
   date: string;
   id: number;
   userId: number;
@@ -106,6 +109,11 @@ export interface IUser {
   readOnly: boolean;
 }
 
+/** Recipes cached or shared before multiple images had a single `image` name. */
+export function normalizeImages(recipe: { images?: string[]; image?: string }): string[] {
+  return recipe.images ?? (recipe.image ? [recipe.image] : []);
+}
+
 function mapRecipeToAPI(recipe: IRecipe): IApiRecipe {
   return {
     title: recipe.title,
@@ -120,7 +128,7 @@ function mapRecipeToAPI(recipe: IRecipe): IApiRecipe {
       return `${previous}\n${current}`;
     }, ''),
     description: recipe.description,
-    image: recipe.image,
+    images: recipe.images,
     date: recipe.date,
     id: recipe.id,
     userId: recipe.user.id,
@@ -151,7 +159,7 @@ function apiToRecipe(
       .split('\n')
       .filter((v) => v.trim().length > 0),
     description: r.description,
-    image: r.image,
+    images: r.images,
     date: dayjs(r.date).toString(),
     id: r.id,
     user: {
@@ -225,6 +233,7 @@ class Recipes {
         if (!recipe.comments) {
           recipe.comments = [];
         }
+        recipe.images = normalizeImages(recipe);
       }
       this.recipeCache = result;
       this.categoryCache = (await get<ICategory[]>(CATEGORY_CACHE)) ?? [];
@@ -508,7 +517,8 @@ export async function fetchUniqueRecipe(
 ): Promise<IRecipe | IRecipeWithIngredientId | undefined> {
   const result = await fetch(`/api/uniqueRecipes/${uuid}`);
   if (result.status === 200) {
-    return (await result.json()) as IRecipe;
+    const recipe = (await result.json()) as IRecipe;
+    return { ...recipe, images: normalizeImages(recipe) };
   } else {
     return undefined;
   }

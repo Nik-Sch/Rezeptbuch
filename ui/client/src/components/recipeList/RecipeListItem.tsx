@@ -28,7 +28,13 @@ const RecipeListItemDesktop = ({ recipe, style }: IRecipeListItemProps) => {
       <div className={`recipe-list-item`}>
         <div className={classNames('thumbnail', recipe ? '' : Classes.SKELETON)}>
           {recipe && (
-            <MyImage size={150} className="recipe-image" fallback={true} recipe={recipe} />
+            <MyImage
+              size={150}
+              className="recipe-image"
+              fallback={true}
+              image={recipe.images[0]}
+              category={recipe.category}
+            />
           )}
         </div>
         <div className="recipe-text-wrapper">
@@ -70,7 +76,13 @@ const RecipeListItemMobile = ({ recipe, style }: IRecipeListItemProps) => {
         <div className="recipe-content-wrapper">
           <div className={classNames('thumbnail', recipe ? '' : Classes.SKELETON)}>
             {recipe && (
-              <MyImage size={150} className="recipe-image" fallback={true} recipe={recipe} />
+              <MyImage
+                size={150}
+                className="recipe-image"
+                fallback={true}
+                image={recipe.images[0]}
+                category={recipe.category}
+              />
             )}
           </div>
           <div className="recipe-text-wrapper">

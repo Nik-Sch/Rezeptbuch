@@ -166,11 +166,11 @@ def image_file(tmp_path, monkeypatch: pytest.MonkeyPatch):
 @pytest.mark.parametrize(
     ("refs", "uploader", "deleted"),
     [
-        ((1, 0), None, True),  # used by own recipe
         ((0, 0), "alice", True),  # uploaded, not saved in a recipe yet
-        ((0, 0), "bob", False),
+        ((0, 0), None, True),  # unreferenced, upload record expired
+        ((0, 0), "bob", False),  # bob may be about to save it
+        ((1, 0), "alice", False),  # still used by own recipe
         ((0, 1), None, False),  # someone else's recipe
-        ((1, 1), "alice", False),  # same content shared with another user
     ],
 )
 def test_delete_image_requires_ownership(
@@ -180,7 +180,7 @@ def test_delete_image_requires_ownership(
     db.getImageReferences.return_value = refs
     security.hget.return_value = uploader
     res = client.delete(f"/images/{IMAGE}")
-    assert (res.status_code == 200) is deleted
+    assert (res.status_code == 204) is deleted
     assert image_file.exists() is not deleted
 
 
@@ -191,19 +191,83 @@ def test_delete_image_requires_write_access(client, db, image_file, monkeypatch)
     assert image_file.exists()
 
 
-def test_recipe_rejects_path_as_image(client, db, monkeypatch):
-    login_as(monkeypatch, "alice")
-    recipe = {
+def _recipe(**extra):
+    return {
         "title": "t",
         "categoryId": 1,
         "ingredients": "[]",
         "description": "d",
-        "image": "../app/app.py",
-    }
+    } | extra
+
+
+@pytest.mark.parametrize(
+    "images",
+    [
+        [IMAGE, "../app/app.py"],
+        ["x.jpg"] * 2 + [f"{i}.jpg" for i in range(app.MAX_RECIPE_IMAGES)],
+        [{"name": IMAGE}],
+    ],
+)
+def test_recipe_rejects_invalid_images(client, db, monkeypatch, images):
+    login_as(monkeypatch, "alice")
+    recipe = _recipe(images=images)
     assert client.put("/recipes/1", json=recipe).status_code == 400
     assert client.post("/recipes", json=recipe).status_code == 400
     db.updateRecipe.assert_not_called()
     db.insertRecipe.assert_not_called()
+
+
+def test_recipe_dedupes_images(client, db, monkeypatch):
+    login_as(monkeypatch, "alice")
+    db.insertRecipe.return_value = {}
+    monkeypatch.setattr(app, "notifyNewRecipe", lambda **_: None)
+    other = "b" * 64 + ".jpg"
+    client.post("/recipes", json=_recipe(images=[IMAGE, other, IMAGE]))
+    assert db.insertRecipe.call_args.args[-1] == [IMAGE, other]
+
+
+def test_update_without_images_keeps_them(
+    client, db, security, image_file, monkeypatch
+):
+    login_as(monkeypatch, "alice")
+    db.getRecipeImages.return_value = [IMAGE]
+    db.getImageReferences.return_value = (0, 0)
+    assert client.put("/recipes/1", json=_recipe()).status_code == 200
+    assert db.updateRecipe.call_args.args[-1] is None
+    assert image_file.exists()
+
+
+def test_update_deletes_removed_images(client, db, security, image_file, monkeypatch):
+    login_as(monkeypatch, "alice")
+    kept = "b" * 64 + ".jpg"
+    db.getRecipeImages.return_value = [IMAGE, kept]
+    db.getImageReferences.return_value = (0, 0)
+    assert client.put("/recipes/1", json=_recipe(images=[kept])).status_code == 200
+    assert db.updateRecipe.call_args.args[-1] == [kept]
+    assert not image_file.exists()
+    db.getImageReferences.assert_called_once_with("alice", IMAGE)
+
+
+def test_update_keeps_removed_image_used_elsewhere(
+    client, db, security, image_file, monkeypatch
+):
+    login_as(monkeypatch, "alice")
+    db.getRecipeImages.return_value = [IMAGE]
+    db.getImageReferences.return_value = (1, 0)
+    assert client.put("/recipes/1", json=_recipe(images=[])).status_code == 200
+    assert db.updateRecipe.call_args.args[-1] == []
+    assert image_file.exists()
+
+
+def test_delete_recipe_deletes_its_images(
+    client, db, security, image_file, monkeypatch
+):
+    login_as(monkeypatch, "alice")
+    db.getRecipeImages.return_value = [IMAGE]
+    db.deleteRecipe.return_value = 1
+    db.getImageReferences.return_value = (0, 0)
+    assert client.delete("/recipes/1").status_code == 204
+    assert not image_file.exists()
 
 
 def _item(i: int | str, text: str = "milk"):
@@ -251,3 +315,9 @@ def test_request_size_limited(client, shopping):
     body = json.dumps([_item(1)]) + " " * app.app.config["MAX_CONTENT_LENGTH"]
     res = client.post(SHARED_LIST, data=body, content_type="application/json")
     assert res.status_code == 413
+
+
+def test_recipe_json_keeps_legacy_main_image():
+    field = util.MainImage()
+    assert field.output("image", {"images": json.dumps([IMAGE, "b.jpg"])}) == IMAGE
+    assert field.output("image", {"images": "[]"}) == ""

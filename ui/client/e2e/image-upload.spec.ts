@@ -1,25 +1,120 @@
 import path from 'path';
+import { Page } from '@playwright/test';
 import { test, expect } from './test';
-import { AUTH_FILE } from './fixtures';
+import {
+  AUTH_FILE,
+  IMAGED_RECIPE_TITLE,
+  createRecipe,
+  deleteRecipe,
+  getRecipeByTitle,
+  getSeedCategoryId,
+} from './fixtures';
 
 test.use({ storageState: AUTH_FILE });
 
-test.describe('image upload', () => {
+const fixture = (name: string) => path.join(__dirname, 'fixtures', name);
+
+/** Image names in strip order, read from the thumbnails' src. */
+async function stripImages(page: Page): Promise<string[]> {
+  const srcs = await page
+    .locator('.image-strip .strip-thumbnail img')
+    .evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src') ?? ''));
+  return srcs.map((src) => src.replace(/^\/api\/images\/([^?]+).*$/, '$1'));
+}
+
+/** Drags the second thumbnail to the front (keyboard dragging of @hello-pangea/dnd). */
+async function makeSecondMain(page: Page) {
+  await page.locator('.image-strip .strip-thumbnail').nth(1).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Space');
+}
+
+test.describe('recipe images', () => {
   // Reaches the new-recipe page by client-side navigation (a direct load of
   // /recipes/new is intercepted by the SSR server's meta-injection route, which
-  // 404s on the non-existent "new" id). Never saves, so the seeded recipes other
-  // tests rely on stay image-less.
-  test('uploads an image and renders it from /api/images', async ({ page }) => {
+  // 404s on the non-existent "new" id). Never saves.
+  test('uploads several images at once and drags one to be the main image', async ({ page }) => {
     await page.goto('/');
     await page.locator('a[href="/recipes/new"]').click();
     await expect(page).toHaveURL(/\/recipes\/new$/);
 
-    const fileInput = page.locator('input[type="file"]');
-    await expect(fileInput).toBeAttached();
-    await fileInput.setInputFiles(path.join(__dirname, 'fixtures', 'upload.png'));
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles([fixture('upload.png'), fixture('upload2.png')]);
 
-    // On success the recipe image is set and rendered from the API.
-    const uploaded = page.locator('img[srcset*="/api/images/"], img[src*="/api/images/"]');
-    await expect(uploaded.first()).toBeVisible({ timeout: 15_000 });
+    const thumbnails = page.locator('.image-strip .strip-thumbnail');
+    await expect(thumbnails).toHaveCount(2, { timeout: 15_000 });
+    await expect(thumbnails.first()).toHaveClass(/\bmain\b/);
+    const [first, second] = await stripImages(page);
+
+    await makeSecondMain(page);
+    await expect.poll(() => stripImages(page)).toEqual([second, first]);
+    await expect(page.locator('img.main-image')).toHaveAttribute('src', new RegExp(second));
+  });
+
+  test('saves the image order', async ({ page }) => {
+    const seeded = await getRecipeByTitle(page.request, IMAGED_RECIPE_TITLE);
+    const images = seeded!.images;
+    expect(images).toHaveLength(2);
+    const title = 'E2E Image Order';
+    const id = await createRecipe(page.request, {
+      title,
+      categoryId: await getSeedCategoryId(page.request),
+      ingredients: '1 thing',
+      images,
+    });
+    try {
+      await page.goto(`/recipes/${id}`);
+      await expect(page.locator('img.main-image')).toBeVisible();
+      await expect(async () => {
+        await page.getByRole('button', { name: 'Edit recipe' }).click();
+        await expect(page.getByRole('button', { name: 'Cancel Editing' })).toBeVisible({
+          timeout: 2000,
+        });
+      }).toPass({ timeout: 15000 });
+
+      await makeSecondMain(page);
+      await page.getByRole('button', { name: 'Save recipe' }).click();
+      await expect(page.getByRole('button', { name: 'Edit recipe' })).toBeVisible();
+
+      const saved = await getRecipeByTitle(page.request, title);
+      expect(saved!.images).toEqual([images[1], images[0]]);
+    } finally {
+      await deleteRecipe(page.request, id);
+    }
+    // the images are still used by the seeded recipe, so deleting this one keeps them
+    const after = await getRecipeByTitle(page.request, IMAGED_RECIPE_TITLE);
+    for (const image of images) {
+      expect((await page.request.get(`/api/images/${image}?w=10&h=10`)).ok()).toBe(true);
+    }
+    expect(after!.images).toEqual(images);
+  });
+
+  test('opens the gallery in a lightbox', async ({ page }) => {
+    await page.goto('/');
+    await page.getByText(IMAGED_RECIPE_TITLE).click();
+    await expect(page).toHaveURL(/\/recipes\/\d+$/);
+
+    const thumbnails = page.locator('.image-strip .strip-thumbnail img');
+    await expect(thumbnails).toHaveCount(2);
+    await thumbnails.nth(1).click();
+
+    const dialog = page.locator('.image-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.carousel-dots .dot').nth(1)).toHaveClass(/active/);
+    await page.keyboard.press('ArrowLeft');
+    await expect(dialog.locator('.carousel-dots .dot').nth(0)).toHaveClass(/active/);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await thumbnails.nth(0).click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+
+    // next to the image, inside the dialog
+    await thumbnails.nth(0).click();
+    await dialog.click({ position: { x: 20, y: 200 } });
+    await expect(dialog).toBeHidden();
   });
 });

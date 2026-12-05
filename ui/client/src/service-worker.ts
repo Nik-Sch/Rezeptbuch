@@ -34,7 +34,7 @@ interface IRecipe {
   categoryId: number;
   ingredients: string;
   description: string;
-  image: string;
+  images: string[];
   date: string;
   userId: number;
 }

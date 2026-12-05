@@ -13,6 +13,7 @@ interface IMyFileInputProps {
   disabled?: boolean;
   large?: boolean;
   icon?: IconName;
+  multiple?: boolean;
 }
 
 export function MyFileInput(props: IMyFileInputProps) {
@@ -36,8 +37,14 @@ export function MyFileInput(props: IMyFileInputProps) {
     <>
       <label className={classNames(labelClasses, 'my-file-input', large ? Classes.LARGE : '')}>
         <Icon size={large ? 20 : 16} icon={icon} />
-        <span className="text">{text}</span>
-        <input onChange={props.onInputChange} type="file" disabled={disabled} />
+        {text && <span className="text">{text}</span>}
+        <input
+          onChange={props.onInputChange}
+          type="file"
+          accept="image/*"
+          multiple={props.multiple}
+          disabled={disabled}
+        />
       </label>
     </>
   );

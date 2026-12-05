@@ -1,63 +1,113 @@
 @use '@blueprintjs/core/lib/scss/variables' as bp;
 
 .#{bp.$bp-ns}-dialog.image-dialog {
-  width: unset;
-  padding: 5px 5px;
+  width: calc(100vw - 85px);
+  height: calc(100vh - 85px);
+  position: relative;
+  padding: 0;
   margin: 0;
-  .#{bp.$bp-ns}-dialog-body {
-    max-width: calc(100vw - 85px);
-    max-height: calc(100vh - 85px);
-    border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  &.mobile {
+    width: calc(100vw - 20px);
+    height: calc(100vh - 20px);
+  }
+  .lightbox-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    border-radius: 50%;
+    opacity: 0.8;
+  }
+  .lightbox-carousel {
+    height: 100%;
+    .carousel-slide img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 6px;
+    }
   }
 }
 
-.#{bp.$bp-ns}-dialog.image-dialog .mobile-image {
-  max-width: calc(100vw - 20px);
-  max-height: calc(100vh - 20px);
+.image-strip {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+
+  .strip-thumbnail {
+    position: relative;
+    flex: 0 0 auto;
+    width: 64px;
+    height: 64px;
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    &.main img {
+      outline: 2px solid bp.$orange4;
+      outline-offset: -2px;
+    }
+    &.dragging img {
+      box-shadow: bp.$pt-dark-elevation-shadow-3;
+    }
+    .strip-action {
+      position: absolute;
+      top: 2px;
+      min-width: 20px;
+      min-height: 20px;
+      padding: 0;
+    }
+    .strip-remove {
+      right: 2px;
+    }
+  }
+  &.editable .strip-thumbnail img {
+    cursor: grab;
+  }
+  // room for the shadows, which the scroll container would clip
+  &:not(.editable) {
+    padding: 6px;
+    margin: 4px -6px 0;
+  }
+  &:not(.editable) .strip-thumbnail img {
+    box-shadow: bp.$pt-dark-elevation-shadow-2;
+    &:hover {
+      box-shadow: bp.$pt-dark-elevation-shadow-3;
+    }
+  }
+  .strip-add {
+    flex: 0 0 auto;
+    width: 64px;
+    height: 64px;
+    justify-content: center;
+    align-items: center;
+  }
+}
+
+.image-drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  padding: 20px;
+  border: 2px dashed transparent;
+  border-radius: 6px;
+}
+.drag-over {
+  border: 2px dashed bp.$blue4;
   border-radius: 6px;
 }
 
-.popover-edit-image {
-  display: flex;
-  justify-content: space-around;
-
-  .file-input {
-    margin-bottom: 0;
-  }
-  .delete-image {
-    display: block;
-  }
-}
-
-.mobile-edit-wrapper {
-  position: relative;
-  .mobile-edit-image {
-    position: absolute;
-  }
-  .backdrop {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    background: rgba(bp.$dark-gray5, 0.6);
-
-    .mobile-edit-card {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      display: flex;
-      flex-direction: row;
-      .file-input {
-        margin-right: 15px;
-      }
-    }
-  }
-  @supports (-webkit-backdrop-filter: none) or (backdrop-filter: none) {
-    .backdrop {
-      -webkit-backdrop-filter: blur(3px);
-      backdrop-filter: blur(3px);
-    }
-  }
+.image-hint {
+  margin-top: 4px;
+  text-align: start;
 }

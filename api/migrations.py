@@ -1,0 +1,57 @@
+"""Schema migrations applied at api start, on top of the schema restored from backup.sql.
+Each one inspects the live schema, so re-running is a no-op and older backups get upgraded."""
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from rich.console import Console
+from rich.logging import RichHandler
+
+logger = logging.getLogger("recipes.migrations")
+logger.handlers = [RichHandler(logging.INFO, markup=True, console=Console(width=250))]
+logger.setLevel(logging.INFO)
+
+LOCK = "rezeptbuch_migrations"
+
+
+def _hasColumn(cur: Any, table: str, column: str) -> bool:
+    cur.execute(
+        "SELECT COUNT(*) AS c FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s;",
+        [table, column],
+    )
+    return cur.fetchone()["c"] > 0
+
+
+def recipeImages(cur: Any):
+    """recipe.image (one name or '') -> recipe.images (JSON list, first = main)."""
+    if not _hasColumn(cur, "recipe", "images"):
+        cur.execute(
+            "ALTER TABLE `recipe` ADD `images` longtext NOT NULL DEFAULT '[]' "
+            "CHECK (JSON_VALID(`images`)) AFTER `description`;"
+        )
+    if _hasColumn(cur, "recipe", "image"):
+        cur.execute(
+            "UPDATE `recipe` SET `images` = IF(`image` = '', '[]', JSON_ARRAY(`image`));"
+        )
+        cur.execute("ALTER TABLE `recipe` DROP COLUMN `image`;")
+        logger.info("migrated recipe.image to recipe.images")
+
+
+MIGRATIONS: list[Callable[[Any], None]] = [recipeImages]
+
+
+def run(conn: Any):
+    """Apply all migrations; the lock serializes concurrently starting workers."""
+    cur = conn.cursor()
+    cur.execute("SELECT GET_LOCK(%s, 120) AS l;", [LOCK])
+    if cur.fetchone()["l"] != 1:
+        raise RuntimeError("could not acquire the migration lock")
+    try:
+        for migration in MIGRATIONS:
+            migration(cur)
+            conn.commit()
+    finally:
+        cur.execute("SELECT RELEASE_LOCK(%s);", [LOCK])
+        conn.close()
