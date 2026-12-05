@@ -442,6 +442,56 @@ paths:
         '401':
           $ref: '#/components/responses/error'
 
+  /stats/visit:
+    post:
+      summary: Count one app open in the anonymous platform statistics
+      description: >
+        Only increments a monthly counter for the os|layout|mode combination; nothing
+        per visitor is stored. Unknown values are counted as "other".
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                os:
+                  type: string
+                  enum: [ios, android, windows, macos, linux, other]
+                layout:
+                  type: string
+                  enum: [mobile, desktop]
+                mode:
+                  type: string
+                  enum: [pwa, browser]
+      responses:
+        '204':
+          description: Counted.
+        '400':
+          $ref: '#/components/responses/error'
+        '401':
+          $ref: '#/components/responses/error'
+
+  /stats:
+    get:
+      summary: Get the platform statistics
+      responses:
+        '200':
+          description: Visit counts per month (YYYY-MM) and os|layout|mode combination.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+                  additionalProperties:
+                    type: integer
+              example:
+                2026-12:
+                  ios|mobile|pwa: 37
+                  windows|desktop|browser: 12
+        '401':
+          $ref: '#/components/responses/error'
+
   /shoppingList:
     get:
       responses:
