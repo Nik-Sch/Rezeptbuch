@@ -53,6 +53,20 @@ test.describe('recipe images', () => {
     await expect(page.locator('img.main-image')).toHaveAttribute('src', new RegExp(second));
   });
 
+  test('rejects non-image files with a toast', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('a[href="/recipes/new"]').click();
+    await expect(page).toHaveURL(/\/recipes\/new$/);
+
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('not an image'),
+    });
+    await expect(page.getByText('Only images can be added.')).toBeVisible();
+    await expect(page.locator('.image-strip')).toHaveCount(0);
+  });
+
   test('saves the image order', async ({ page }) => {
     const seeded = await getRecipeByTitle(page.request, IMAGED_RECIPE_TITLE);
     const images = seeded!.images;

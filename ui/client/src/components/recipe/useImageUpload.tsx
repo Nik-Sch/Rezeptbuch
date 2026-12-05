@@ -31,11 +31,16 @@ function uploadOne(file: File, onProgress: (loaded: number) => void): Promise<st
   });
 }
 
-/** Uploads files in parallel behind one progress toast; resolves with the stored names. */
+/** Uploads the image files in parallel behind one progress toast; resolves with their names. */
 export function useImageUpload() {
   const [t] = useTranslation();
 
   return async (files: File[], freeSlots: number): Promise<string[]> => {
+    const images = files.filter((f) => f.type.startsWith('image/'));
+    if (images.length < files.length) {
+      AppToasterTop.show({ message: t('onlyImages'), intent: 'warning' });
+    }
+    files = images;
     if (files.length > freeSlots) {
       AppToasterTop.show({
         message: t('tooManyImages', { max: MAX_RECIPE_IMAGES }),

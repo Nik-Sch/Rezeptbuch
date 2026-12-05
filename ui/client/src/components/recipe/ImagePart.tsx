@@ -65,8 +65,7 @@ export default function ImagePart(props: IImagePartProps) {
     onDrop: (event: React.DragEvent) => {
       event.preventDefault();
       setDragOver(false);
-      const files = Array.from(event.dataTransfer.files).filter((f) => f.type.startsWith('image/'));
-      void addFiles(files);
+      void addFiles(Array.from(event.dataTransfer.files));
     },
   };
 
