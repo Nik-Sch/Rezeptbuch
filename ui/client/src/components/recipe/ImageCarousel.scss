@@ -1,0 +1,64 @@
+@use '@blueprintjs/core/lib/scss/variables' as bp;
+
+.image-carousel {
+  position: relative;
+
+  .carousel-track {
+    display: flex;
+    height: 100%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .carousel-slide {
+    flex: 0 0 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    scroll-snap-align: center;
+    img {
+      cursor: pointer;
+    }
+  }
+
+  .carousel-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    opacity: 0.8;
+    &:disabled {
+      visibility: hidden;
+    }
+  }
+  .carousel-previous {
+    left: 8px;
+  }
+  .carousel-next {
+    right: 8px;
+  }
+
+  .carousel-dots {
+    position: absolute;
+    bottom: 8px;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    pointer-events: none;
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(bp.$white, 0.5);
+      box-shadow: 0 0 2px rgba(bp.$black, 0.6);
+      &.active {
+        background: bp.$white;
+      }
+    }
+  }
+}

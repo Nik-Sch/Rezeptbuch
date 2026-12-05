@@ -65,7 +65,8 @@ export default function Recipe(props: IDarkThemeProps) {
   // the current value without re-subscribing on every edit toggle.
   const editingRef = useRef(state.editing);
   const [recipe, setRecipe] = useState<IRecipeWithIngredientId>(emptyRecipe);
-  const [imagesToBeDeleted, setImagesToBeDeleted] = useState<string[]>([]);
+  // uploaded while editing but not saved yet; the api refuses to delete images still in use
+  const unsavedUploads = useRef(new Set<string>());
   const [ingredientsText, setIngredientsText] = useState<string>(''); // for mobile
   const [mobileCancelIsOpen, setMobileCancelIsOpen] = useState(false);
   const [mobileDeleteIsOpen, setMobileDeleteIsOpen] = useState(false);
@@ -79,6 +80,23 @@ export default function Recipe(props: IDarkThemeProps) {
   useEffect(() => {
     editingRef.current = state.editing;
   }, [state.editing]);
+
+  const deleteUnsavedUploads = (keep: string[]) => {
+    for (const name of unsavedUploads.current) {
+      if (!keep.includes(name)) {
+        void recipesHandler.deleteImage(name);
+      }
+    }
+    unsavedUploads.current.clear();
+  };
+
+  // leaving the page without saving
+  useEffect(() => {
+    const uploads = unsavedUploads.current;
+    return () => {
+      uploads.forEach((name) => void recipesHandler.deleteImage(name));
+    };
+  }, []);
 
   // unloading stuff
   useEffect(() => {
@@ -158,12 +176,6 @@ export default function Recipe(props: IDarkThemeProps) {
       return;
     }
     setState((state) => ({ ...state, dirty: false }));
-    for (const img of imagesToBeDeleted) {
-      if (img !== recipe.image && img.trim() !== '') {
-        await recipesHandler.deleteImage(img);
-      }
-    }
-    setImagesToBeDeleted([]);
     const newRecipeWithIds = JSON.parse(JSON.stringify(recipe)) as IRecipeWithIngredientId;
     const newRecipe = {
       ...newRecipeWithIds,
@@ -189,6 +201,7 @@ export default function Recipe(props: IDarkThemeProps) {
     if (typeof id === 'undefined' || recipe.id === -1) {
       const newId = await recipesHandler.addRecipe(newRecipe);
       if (newId) {
+        deleteUnsavedUploads(recipe.images);
         // Leave edit mode explicitly: the SSE handler (which used to do this on the
         // first recipes push) now skips while `editing` is true, so the freshly created
         // recipe would otherwise stay stuck in the editor after navigating to it.
@@ -202,6 +215,7 @@ export default function Recipe(props: IDarkThemeProps) {
     }
 
     if ((await recipesHandler.updateRecipe(newRecipe)) === true) {
+      deleteUnsavedUploads(recipe.images);
       AppToasterTop.show({ message: t('recipeSaved'), intent: 'success' });
       setState((state) => ({ ...state, editing: false, dirty: false }));
     } else {
@@ -225,6 +239,7 @@ export default function Recipe(props: IDarkThemeProps) {
     if (mobile) {
       setMobileCancelIsOpen(false);
     }
+    deleteUnsavedUploads([]);
     if (typeof id === 'undefined' || recipe.id === -1) {
       setState((state) => ({ ...state, dirty: false }));
       setTimeout(() => navigate('/'), 0);
@@ -280,12 +295,12 @@ export default function Recipe(props: IDarkThemeProps) {
     setRecipe((recipe) => ({ ...recipe, category }));
     setState((state) => ({ ...state, dirty: true }));
   };
-  const handleSetImage = (image: string) => {
-    setRecipe((recipe) => ({ ...recipe, image }));
+  const handleSetImages = (update: (images: string[]) => string[]) => {
+    setRecipe((recipe) => ({ ...recipe, images: update(recipe.images) }));
     setState((state) => ({ ...state, dirty: true }));
-    const deletable = imagesToBeDeleted.slice(0);
-    deletable.push(recipe.image);
-    setImagesToBeDeleted(deletable);
+  };
+  const handleUploaded = (names: string[]) => {
+    names.forEach((name) => unsavedUploads.current.add(name));
   };
 
   const navigationLinks: INavigationLink[] = [
@@ -458,8 +473,9 @@ export default function Recipe(props: IDarkThemeProps) {
         </MobileHeader>
         <div className="recipe-container-mobile">
           <ImagePart
-            recipe={recipe}
-            setImage={handleSetImage}
+            images={recipe.images}
+            setImages={handleSetImages}
+            onUploaded={handleUploaded}
             editable={state.editing}
             className="image"
           />
@@ -715,8 +731,9 @@ export default function Recipe(props: IDarkThemeProps) {
                     />
                   </div>
                   <ImagePart
-                    recipe={recipe}
-                    setImage={handleSetImage}
+                    images={recipe.images}
+                    setImages={handleSetImages}
+                    onUploaded={handleUploaded}
                     editable={state.editing}
                     className="image"
                   />

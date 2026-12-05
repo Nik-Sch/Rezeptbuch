@@ -5,7 +5,7 @@ Compact working notes for this repo (a recipe app: React client + Express SSR + 
 ## Layout
 - `ui/client` — React + Vite + TypeScript SPA (Blueprint UI). npm.
 - `ui/server` — Express server (TS, ESM). Serves the built client and does **meta-tag injection** for SEO on `/recipes/*` and `/shoppingLists/*` (no React SSR). npm.
-- `api` — Flask REST API, uv, Python ≥3.15. Raw SQL via `pymysql` (no ORM). Sessions/notifications/shopping-lists in Redis.
+- `api` — Flask REST API, uv, Python ≥3.15. Raw SQL via `pymysql` (no ORM). Sessions/notifications/shopping-lists in Redis. Recipe `images` is a JSON list of names (first = main); the api deletes image files a save or delete leaves unused.
 - `proxy` — nginx; in the full stack it strips `/api/` → api, everything else → `ui`.
 - `ci/` — assets for the e2e CI job (schema/seed SQL, standalone compose).
 
@@ -21,7 +21,7 @@ docker compose -f docker-compose-dev.yml up -d   # db, redis, api, ui, proxy →
 ```
 The `ui` image shows `APP_VERSION` (CI: `#<merged PR> (<sha>)`; dev: `APP_VERSION=$(git rev-parse --short HEAD) docker compose -f docker-compose-dev.yml build ui`, else `unknown`); Vite builds read it from git (`<sha>-dirty` when uncommitted). E2E screenshots hide it via `e2e/screenshot.css`. Recreating the dev `api` container drops its image folder (no volume) and re-restores the DB from the backup repo.
 Needs `db.env`, `api/.env`, `ui/.env` (gitignored; already present locally). MariaDB + Redis required.
-The api restores its **DB schema from a private backup repo** (`$BACKUP_REPO`) on first start — there is **no in-repo schema/migrations**.
+The api restores its **DB schema from a private backup repo** (`$BACKUP_REPO`) on first start. Schema changes go in `api/migrations.py`: applied at api start, each one detects its own state (the `version` table's prod value is unknown, don't rely on it). `ci/schema.sql` is a pre-migration dump, so CI exercises the migrations.
 
 ## Per-project commands
 - client: `npm run build` (`tsc && vite build`), `lint`, `format:check`, `start` (Vite :5173, proxies `/api`→:3040).

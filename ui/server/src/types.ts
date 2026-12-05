@@ -3,7 +3,10 @@ export interface IApiRecipe {
   categoryId: number;
   ingredients: string;
   description: string;
-  image: string;
+  /** the first is the main image */
+  images?: string[];
+  /** unique-recipe links stored before multiple images */
+  image?: string;
   date: string;
   id: number;
   userId: number;

@@ -14,4 +14,6 @@ os.environ.setdefault("MYSQL_USER", "test")
 os.environ.setdefault("MYSQL_PASSWORD", "test")
 os.environ.setdefault("MYSQL_DATABASE", "test")
 
+os.environ.setdefault("RUN_MIGRATIONS", "0")
+
 pymysql.connect = MagicMock()  # type: ignore[assignment]

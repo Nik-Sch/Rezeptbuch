@@ -20,6 +20,7 @@ services:
     environment:
       - MYSQL_HOST=db
       - IMAGE_DIRECTORY=/usr/src/images
+      - INSECURE_SESSION_COOKIE=1 # login over http from the LAN (e.g. a phone)
     volumes:
       - ./api:/usr/src/app/
     env_file:
