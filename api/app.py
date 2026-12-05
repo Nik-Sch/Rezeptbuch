@@ -503,6 +503,8 @@ STATS_FIELDS = {
 
 @app.route("/stats/visit", methods=["POST"])
 def addVisit():
+    if sessionGet("userName") is None:
+        return unauthorized()
     # sendBeacon posts text/plain, so parse regardless of content type
     data = request.get_json(force=True, silent=True)
     if not isinstance(data, dict):

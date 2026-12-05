@@ -1,4 +1,5 @@
-// Anonymous platform statistics: one beacon per page load with three coarse enums.
+// Anonymous platform statistics: one beacon per page load (once logged in) with three
+// coarse enums.
 // Nothing identifying is sent or stored, on the client or the server.
 
 type Os = 'ios' | 'android' | 'windows' | 'macos' | 'linux' | 'other';

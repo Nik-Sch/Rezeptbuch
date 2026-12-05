@@ -115,8 +115,8 @@ function App() {
   }, [authenticated, t]);
   const mobile = useMobile();
   useEffect(() => {
-    reportVisit(mobile);
-  }, [mobile]);
+    if (authenticated) reportVisit(mobile);
+  }, [authenticated, mobile]);
 
   const routes = [
     { path: '/', Component: RecipeList, priv: true },

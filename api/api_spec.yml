@@ -468,6 +468,8 @@ paths:
           description: Counted.
         '400':
           $ref: '#/components/responses/error'
+        '401':
+          $ref: '#/components/responses/error'
 
   /stats:
     get:

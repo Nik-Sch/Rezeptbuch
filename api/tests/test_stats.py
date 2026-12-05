@@ -16,6 +16,7 @@ def client():
 def stats(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake = MagicMock()
     monkeypatch.setattr(app, "redisStatsDB", fake)
+    login_as(monkeypatch, "alice")
     return fake
 
 
@@ -25,6 +26,12 @@ def login_as(monkeypatch: pytest.MonkeyPatch, user: str | None):
         "sessionGet",
         lambda key, default=None: user if key == "userName" else default,
     )
+
+
+def logout(monkeypatch: pytest.MonkeyPatch):
+    login_as(monkeypatch, None)
+    # unauthorized() writes the session; keep it out of redis
+    monkeypatch.setattr(app.app, "session_interface", SecureCookieSessionInterface())
 
 
 def visit(client, payload: object):
@@ -48,6 +55,13 @@ def test_visit_maps_unknown_values_to_other(client, stats):
     assert stats.hincrby.call_args.args[1] == "other|other|other"
 
 
+def test_visit_requires_login(client, stats, monkeypatch):
+    logout(monkeypatch)
+    res = visit(client, {"os": "ios", "layout": "mobile", "mode": "pwa"})
+    assert res.status_code == 401
+    stats.hincrby.assert_not_called()
+
+
 @pytest.mark.parametrize("body", ["not json", "[1, 2]"])
 def test_visit_rejects_non_object(client, stats, body):
     res = client.post("/stats/visit", data=body, content_type="text/plain")
@@ -56,14 +70,11 @@ def test_visit_rejects_non_object(client, stats, body):
 
 
 def test_get_stats_requires_login(client, stats, monkeypatch):
-    login_as(monkeypatch, None)
-    # unauthorized() writes the session; keep it out of redis
-    monkeypatch.setattr(app.app, "session_interface", SecureCookieSessionInterface())
+    logout(monkeypatch)
     assert client.get("/stats").status_code == 401
 
 
-def test_get_stats(client, stats, monkeypatch):
-    login_as(monkeypatch, "alice")
+def test_get_stats(client, stats):
     stats.scan_iter.return_value = ["stats:2026-12", "stats:2026-11"]
     stats.hgetall.side_effect = lambda key: {"ios|mobile|pwa": "3"}
     res = client.get("/stats")
