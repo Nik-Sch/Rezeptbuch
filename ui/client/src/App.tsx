@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { AppToasterTop } from './util/toaster';
 import SideMenu, { INavigationLink } from './components/SideMenu';
+import { reportVisit } from './util/analytics';
 
 const RecipeList = lazy(() => import('./components/recipeList/RecipeList'));
 const Recipe = lazy(() => import('./components/recipe/Recipe'));
@@ -113,6 +114,9 @@ function App() {
     return recipesHandler.subscribe(handleRecipesChange);
   }, [authenticated, t]);
   const mobile = useMobile();
+  useEffect(() => {
+    reportVisit(mobile);
+  }, [mobile]);
 
   const routes = [
     { path: '/', Component: RecipeList, priv: true },

@@ -7,7 +7,7 @@ import os
 import re
 import threading
 from collections.abc import Iterable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, OrderedDict, cast
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -87,6 +87,10 @@ redisShoppingListDB = redis.StrictRedis(
 # login throttling and image uploaders
 redisSecurityDB = redis.StrictRedis(
     host="redis", port=6379, db=3, decode_responses=True, **REDIS_KWARGS
+)
+# anonymous platform counters, one hash per month
+redisStatsDB = redis.StrictRedis(
+    host="redis", port=6379, db=4, decode_responses=True, **REDIS_KWARGS
 )
 
 # Shared shopping lists are referenced by a client-generated UUID. We match that
@@ -488,6 +492,44 @@ def addUniqueRecipe():
     redisUniqueRecipeDB.set(uuid, json.dumps(requestData))
     redisUniqueRecipeDB.expire(uuid, 60 * 60 * 24 * 30)  # 30 days valid
     return make_response(jsonify({"createdId": uuid}), 200)
+
+
+STATS_FIELDS = {
+    "os": ("ios", "android", "windows", "macos", "linux"),
+    "layout": ("mobile", "desktop"),
+    "mode": ("pwa", "browser"),
+}
+
+
+@app.route("/stats/visit", methods=["POST"])
+def addVisit():
+    # sendBeacon posts text/plain, so parse regardless of content type
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        return make_response(jsonify({"message": "expected a json object"}), 400)
+    data = cast(dict[str, Any], data)
+    values = [data.get(key) for key in STATS_FIELDS]
+    field = "|".join(
+        value if isinstance(value, str) and value in allowed else "other"
+        for value, allowed in zip(values, STATS_FIELDS.values(), strict=True)
+    )
+    month = datetime.now(UTC).strftime("%Y-%m")
+    redisStatsDB.hincrby(f"stats:{month}", field, 1)
+    return make_response("", 204)
+
+
+@app.route("/stats", methods=["GET"])
+def getStats():
+    if sessionGet("userName") is None:
+        return unauthorized()
+    stats = {
+        key.removeprefix("stats:"): {
+            field: int(count)
+            for field, count in cast(dict, redisStatsDB.hgetall(key)).items()
+        }
+        for key in sorted(cast(Iterable[str], redisStatsDB.scan_iter("stats:*")))
+    }
+    return make_response(jsonify(stats), 200)
 
 
 class UserListAPI(Resource):
