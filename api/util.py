@@ -21,6 +21,11 @@ def isValidImageName(name: str) -> bool:
     return IMAGE_NAME_RE.fullmatch(name) is not None
 
 
+def _toInt(value) -> int | None:
+    # UNIX_TIMESTAMP() of a datetime comes back as Decimal
+    return None if value is None else int(value)
+
+
 class JsonList(fields.Raw):
     def format(self, value):
         return json.loads(value)
@@ -397,8 +402,8 @@ class Database:
             hash = pbkdf2_sha256.hash(pwd)
             cur = conn.cursor()
             query = (
-                "INSERT INTO `user` (`user`, `encrypted`, `readOnly`, `groupId`) "
-                "VALUES (%s, %s, '0', 0);"
+                "INSERT INTO `user` (`user`, `encrypted`, `readOnly`, `groupId`, `createdAt`) "
+                "VALUES (%s, %s, '0', 0, CURRENT_TIMESTAMP());"
             )
             if cur.execute(query, [username, hash]) == 1:
                 return True
@@ -406,6 +411,28 @@ class Database:
             conn.commit()
             conn.close()
         return False
+
+    def getUserFlags(self, username) -> dict[str, bool] | None:
+        """{write, admin} for an existing user; also records them as seen."""
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT `readOnly`, `isAdmin` FROM `user` WHERE `user` = %s;",
+                [username],
+            )
+            res = cur.fetchone()
+            if res is None:
+                return None
+            cur.execute(
+                "UPDATE `user` SET `lastSeen` = CURRENT_TIMESTAMP() WHERE `user` = %s "
+                "AND (`lastSeen` IS NULL OR `lastSeen` < NOW() - INTERVAL 1 HOUR);",
+                [username],
+            )
+            conn.commit()
+            return {"write": res["readOnly"] == 0, "admin": res["isAdmin"] == 1}
+        finally:
+            conn.close()
 
     def hasWriteAccess(self, username):
         conn, _, _ = self.connect()
@@ -415,6 +442,128 @@ class Database:
             for res in cur.fetchall():
                 return res["readOnly"] == 0
             return False
+        finally:
+            conn.close()
+
+    def isAdmin(self, username) -> bool:
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT `isAdmin` FROM `user` WHERE `user` = %s;", [username])
+            res = cur.fetchone()
+            return res is not None and res["isAdmin"] == 1
+        finally:
+            conn.close()
+
+    def adminListUsers(self) -> list[dict]:
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT `user`.`id`, `user`.`user`, `user`.`groupId`, `user`.`readOnly`, "
+                "`user`.`isAdmin`, UNIX_TIMESTAMP(`user`.`createdAt`) AS createdAt, "
+                "UNIX_TIMESTAMP(`user`.`lastSeen`) AS lastSeen, "
+                "(SELECT COUNT(*) FROM `recipe` WHERE `recipe`.`userId` = `user`.`id`) "
+                "AS recipeCount FROM `user` ORDER BY `user`.`id`;"
+            )
+            return [
+                {
+                    "id": res["id"],
+                    "user": res["user"],
+                    "groupId": res["groupId"],
+                    "readOnly": res["readOnly"] == 1,
+                    "isAdmin": res["isAdmin"] == 1,
+                    "createdAt": _toInt(res["createdAt"]),
+                    "lastSeen": _toInt(res["lastSeen"]),
+                    "recipeCount": res["recipeCount"],
+                }
+                for res in cur.fetchall()
+            ]
+        finally:
+            conn.close()
+
+    def adminUpdateUser(
+        self, userId: int, groupId: int | None, readOnly: bool | None
+    ) -> bool:
+        """False if the user doesn't exist."""
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) AS c FROM `user` WHERE `id` = %s;", [userId])
+            if cur.fetchone()["c"] == 0:
+                return False
+            if groupId is not None:
+                cur.execute(
+                    "UPDATE `user` SET `groupId` = %s WHERE `id` = %s;",
+                    [groupId, userId],
+                )
+            if readOnly is not None:
+                cur.execute(
+                    "UPDATE `user` SET `readOnly` = %s WHERE `id` = %s;",
+                    [int(readOnly), userId],
+                )
+            conn.commit()
+            return True
+        finally:
+            conn.close()
+
+    def adminSetPassword(self, userId: int, pwd: str) -> bool:
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE `user` SET `encrypted` = %s WHERE `id` = %s;",
+                [pbkdf2_sha256.hash(pwd), userId],
+            )
+            conn.commit()
+            return cur.rowcount == 1
+        finally:
+            conn.close()
+
+    def adminListGroups(self) -> list[dict]:
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT `group`.`id`, `group`.`name`, "
+                "(SELECT COUNT(*) FROM `user` WHERE `user`.`groupId` = `group`.`id`) "
+                "AS userCount, "
+                "(SELECT COUNT(*) FROM `recipe` JOIN `user` ON `recipe`.`userId` = "
+                "`user`.`id` WHERE `user`.`groupId` = `group`.`id`) AS recipeCount "
+                "FROM `group` ORDER BY `group`.`id`;"
+            )
+            return list(cur.fetchall())
+        finally:
+            conn.close()
+
+    def groupExists(self, groupId: int) -> bool:
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) AS c FROM `group` WHERE `id` = %s;", [groupId])
+            return cur.fetchone()["c"] > 0
+        finally:
+            conn.close()
+
+    def adminAddGroup(self, name: str) -> int:
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("INSERT INTO `group` (`name`) VALUES (%s);", [name])
+            conn.commit()
+            return cur.lastrowid
+        finally:
+            conn.close()
+
+    def recipesPerMonth(self) -> dict[str, int]:
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT DATE_FORMAT(`date`, '%Y-%m') AS month, COUNT(*) AS c "
+                "FROM `recipe` GROUP BY month ORDER BY month;"
+            )
+            return {res["month"]: res["c"] for res in cur.fetchall()}
         finally:
             conn.close()
 

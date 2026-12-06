@@ -281,6 +281,7 @@ def shopping(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake.hkeys.return_value = []
     fake.hvals.return_value = []
     monkeypatch.setattr(app, "redisShoppingListDB", fake)
+    monkeypatch.setattr(app, "redisStatsDB", MagicMock())
     return fake
 
 

@@ -13,6 +13,7 @@ import { DarkModeSwitch } from './helpers/DarkModeSwitch';
 import { LanguageSelect } from './helpers/LanguageSelect';
 import LogoutButton from './helpers/LogoutButton';
 import { AppVersion } from './helpers/AppVersion';
+import { getUserInfo } from '../util/Network';
 
 export type Counts = Record<number, number>;
 
@@ -25,10 +26,16 @@ export interface INavigationLink {
 
 export function NavigationLinks(props: { navigationLinks: INavigationLink[] }) {
   const mobile = useMobile();
+  const [t] = useTranslation();
+  const links = props.navigationLinks;
+  const withAdmin =
+    getUserInfo()?.admin && !links.some((nav) => nav.to === '/admin')
+      ? [...links, { to: '/admin', icon: 'shield' as const, text: t('admin') }]
+      : links;
 
   return (
     <>
-      {props.navigationLinks.map((nav) => (
+      {withAdmin.map((nav) => (
         <div className="navigation-link" key={nav.to}>
           <Link
             to={nav.to}
@@ -54,7 +61,7 @@ export function NavigationLinks(props: { navigationLinks: INavigationLink[] }) {
 export interface ISideMenuProps {
   darkModeProps: IDarkThemeProps;
   children?: React.ReactNode;
-  currentNavigation: 'recipes' | 'shopping-list';
+  currentNavigation: 'recipes' | 'shopping-list' | 'admin';
 }
 
 export default function SideMenu(props: ISideMenuProps) {
@@ -73,6 +80,9 @@ export default function SideMenu(props: ISideMenuProps) {
       text: t('shoppingList'),
       active: props.currentNavigation === 'shopping-list',
     },
+    ...(props.currentNavigation === 'admin'
+      ? [{ to: '/admin', icon: 'shield' as const, text: t('admin'), active: true }]
+      : []),
   ];
 
   return (

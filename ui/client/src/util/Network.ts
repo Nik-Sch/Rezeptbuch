@@ -545,6 +545,7 @@ export async function getUniqueRecipeLink(
 export interface IStatus {
   username: string;
   write: boolean;
+  admin?: boolean;
 }
 
 let userInfo: IStatus | undefined = undefined;
@@ -662,4 +663,61 @@ export async function getShoppingLists(): Promise<{ id: string; name: string }[]
     return (await result.json()) as { id: string; name: string }[];
   }
   return undefined;
+}
+
+export interface IAdminUser {
+  id: number;
+  user: string;
+  groupId: number;
+  readOnly: boolean;
+  isAdmin: boolean;
+  createdAt: number | null;
+  lastSeen: number | null;
+  recipeCount: number;
+}
+
+export interface IAdminGroup {
+  id: number;
+  name: string;
+  userCount: number;
+  recipeCount: number;
+}
+
+export interface IAdminStats {
+  visits: Record<string, Record<string, number>>;
+  activeUsers: Record<string, number>;
+  recipes: Record<string, number>;
+}
+
+export interface IAdminShoppingList {
+  id: string;
+  itemCount: number;
+  lastUpdated: number | null;
+  subscribers: { user: string; name: string }[];
+}
+
+export interface IAdminUniqueRecipe {
+  id: string;
+  title: string | null;
+  expiresIn: number;
+}
+
+export async function adminGet<T>(path: string): Promise<T | undefined> {
+  const result = await fetch(`/api/admin/${path}`);
+  return result.ok ? ((await result.json()) as T) : undefined;
+}
+
+export async function adminSend(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<boolean> {
+  const headers = getHeaders();
+  headers.append('Content-Type', 'application/json');
+  const result = await fetch(`/api/admin/${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return result.ok;
 }

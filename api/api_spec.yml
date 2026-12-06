@@ -439,6 +439,8 @@ paths:
                     type: string
                   write:
                     type: boolean
+                  admin:
+                    type: boolean
         '401':
           $ref: '#/components/responses/error'
 
@@ -471,25 +473,260 @@ paths:
         '401':
           $ref: '#/components/responses/error'
 
-  /stats:
+  /admin/stats:
     get:
-      summary: Get the platform statistics
+      summary: Platform statistics (admin only)
       responses:
         '200':
-          description: Visit counts per month (YYYY-MM) and os|layout|mode combination.
+          description: >
+            Per month (YYYY-MM) visit counts per os|layout|mode combination, distinct
+            active users and created recipes.
           content:
             application/json:
               schema:
                 type: object
-                additionalProperties:
-                  type: object
-                  additionalProperties:
-                    type: integer
+                properties:
+                  visits:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      additionalProperties:
+                        type: integer
+                  activeUsers:
+                    type: object
+                    additionalProperties:
+                      type: integer
+                  recipes:
+                    type: object
+                    additionalProperties:
+                      type: integer
               example:
-                2026-12:
-                  ios|mobile|pwa: 37
-                  windows|desktop|browser: 12
+                visits:
+                  2026-12:
+                    ios|mobile|pwa: 37
+                activeUsers:
+                  2026-12: 5
+                recipes:
+                  2026-12: 3
         '401':
+          $ref: '#/components/responses/error'
+        '403':
+          $ref: '#/components/responses/error'
+
+  /admin/users:
+    get:
+      summary: All users (admin only)
+      responses:
+        '200':
+          description: Users; timestamps are unix seconds, null if unknown.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    user:
+                      type: string
+                    groupId:
+                      type: integer
+                    readOnly:
+                      type: boolean
+                    isAdmin:
+                      type: boolean
+                    createdAt:
+                      type: integer
+                      nullable: true
+                    lastSeen:
+                      type: integer
+                      nullable: true
+                    recipeCount:
+                      type: integer
+        '401':
+          $ref: '#/components/responses/error'
+        '403':
+          $ref: '#/components/responses/error'
+
+  /admin/users/{userId}:
+    patch:
+      summary: Change a user's group or write access (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                groupId:
+                  type: integer
+                readOnly:
+                  type: boolean
+      responses:
+        '204':
+          description: Updated.
+        '400':
+          $ref: '#/components/responses/error'
+        '403':
+          $ref: '#/components/responses/error'
+        '404':
+          $ref: '#/components/responses/error'
+
+  /admin/users/{userId}/password:
+    put:
+      summary: Set a user's password (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  minLength: 8
+      responses:
+        '204':
+          description: Password set.
+        '400':
+          $ref: '#/components/responses/error'
+        '403':
+          $ref: '#/components/responses/error'
+        '404':
+          $ref: '#/components/responses/error'
+
+  /admin/groups:
+    get:
+      summary: All groups with user and recipe counts (admin only)
+      responses:
+        '200':
+          description: Groups.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    name:
+                      type: string
+                    userCount:
+                      type: integer
+                    recipeCount:
+                      type: integer
+        '403':
+          $ref: '#/components/responses/error'
+    post:
+      summary: Create a group (admin only)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/error'
+        '403':
+          $ref: '#/components/responses/error'
+
+  /admin/shoppingLists:
+    get:
+      summary: Shared shopping lists and their subscribers (admin only)
+      responses:
+        '200':
+          description: >
+            Shared lists; lastUpdated is unix seconds of the last change (null if not
+            changed since tracking started).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    itemCount:
+                      type: integer
+                    lastUpdated:
+                      type: integer
+                      nullable: true
+                    subscribers:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          user:
+                            type: string
+                          name:
+                            type: string
+        '403':
+          $ref: '#/components/responses/error'
+
+  /admin/shoppingLists/{listId}:
+    delete:
+      summary: Delete a shared list and all subscriptions to it (admin only)
+      parameters:
+        - name: listId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/error'
+        '403':
+          $ref: '#/components/responses/error'
+
+  /admin/uniqueRecipes:
+    get:
+      summary: Active unique recipe links (admin only)
+      responses:
+        '200':
+          description: Links with the recipe title and seconds until expiry.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    title:
+                      type: string
+                      nullable: true
+                    expiresIn:
+                      type: integer
+        '403':
           $ref: '#/components/responses/error'
 
   /shoppingList:

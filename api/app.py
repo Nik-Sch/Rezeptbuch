@@ -216,18 +216,14 @@ def sessionGet(key: Literal["userName", "id"], default: Any = None):
 @app.route("/status", methods=["GET"])
 def status():
     userName = sessionGet("userName")
-    if userName is not None:
-        return make_response(
-            jsonify(
-                {
-                    "username": userName,
-                    "write": db.hasWriteAccess(userName),
-                }
-            ),
-            200,
-        )
-    else:
+    if userName is None:
         return unauthorized()
+    flags = db.getUserFlags(userName)
+    if flags is None:
+        return unauthorized()
+    # HyperLogLog: counts distinct monthly users without storing their names
+    redisStatsDB.pfadd(f"active:{datetime.now(UTC).strftime('%Y-%m')}", userName)
+    return make_response(jsonify({"username": userName, **flags}), 200)
 
 
 @app.route("/shoppingLists", methods=["GET", "POST", "DELETE"])
@@ -325,6 +321,10 @@ def verifyShoppingListJson(requestJson: Any | None):
     return True
 
 
+# zset in redisStatsDB: shopping list redis key -> unix time of its last change
+LIST_UPDATED_KEY = "listUpdated"
+
+
 def handleShoppingList(list_id: str):
     if request.method == "GET":
         resp = Response(shoppinglist_stream(list_id), mimetype="text/event-stream")
@@ -349,6 +349,7 @@ def handleShoppingList(list_id: str):
             return verify
         for item in requestJson:
             redisShoppingListDB.hdel(list_id, item["id"])
+    redisStatsDB.zadd(LIST_UPDATED_KEY, {list_id: int(datetime.now(UTC).timestamp())})
     data = redisShoppingListDB.hvals(list_id)
     data = [json.loads(x) for x in data]  # type: ignore
     toPublish = {}
@@ -520,18 +521,173 @@ def addVisit():
     return make_response("", 204)
 
 
-@app.route("/stats", methods=["GET"])
-def getStats():
-    if sessionGet("userName") is None:
+def requireAdmin() -> Response | None:
+    """The error response unless the session user is an admin."""
+    userName = sessionGet("userName")
+    if userName is None:
         return unauthorized()
-    stats = {
+    if not db.isAdmin(userName):
+        return make_response(jsonify({"message": "Admins only"}), 403)
+    return None
+
+
+@app.route("/admin/stats", methods=["GET"])
+def adminStats():
+    if (denied := requireAdmin()) is not None:
+        return denied
+    visits = {
         key.removeprefix("stats:"): {
             field: int(count)
             for field, count in cast(dict, redisStatsDB.hgetall(key)).items()
         }
         for key in sorted(cast(Iterable[str], redisStatsDB.scan_iter("stats:*")))
     }
-    return make_response(jsonify(stats), 200)
+    activeUsers = {
+        key.removeprefix("active:"): cast(int, redisStatsDB.pfcount(key))
+        for key in sorted(cast(Iterable[str], redisStatsDB.scan_iter("active:*")))
+    }
+    return make_response(
+        jsonify(
+            {
+                "visits": visits,
+                "activeUsers": activeUsers,
+                "recipes": db.recipesPerMonth(),
+            }
+        ),
+        200,
+    )
+
+
+@app.route("/admin/users", methods=["GET"])
+def adminUsers():
+    if (denied := requireAdmin()) is not None:
+        return denied
+    return make_response(jsonify(db.adminListUsers()), 200)
+
+
+@app.route("/admin/users/<int:userId>", methods=["PATCH"])
+def adminUpdateUser(userId: int):
+    if (denied := requireAdmin()) is not None:
+        return denied
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return make_response(jsonify({"message": "expected a json object"}), 400)
+    data = cast(dict[str, Any], data)
+    groupId = data.get("groupId")
+    readOnly = data.get("readOnly")
+    # bool is an int subclass; a group id must be a real int
+    if groupId is not None and (
+        type(groupId) is not int or not db.groupExists(groupId)
+    ):
+        return make_response(jsonify({"message": "unknown group"}), 400)
+    if readOnly is not None and not isinstance(readOnly, bool):
+        return make_response(jsonify({"message": "readOnly must be a bool"}), 400)
+    if not db.adminUpdateUser(userId, groupId, readOnly):
+        return make_response(jsonify({"message": "unknown user"}), 404)
+    return make_response("", 204)
+
+
+@app.route("/admin/users/<int:userId>/password", methods=["PUT"])
+def adminSetPassword(userId: int):
+    if (denied := requireAdmin()) is not None:
+        return denied
+    data = request.get_json(silent=True)
+    password = data.get("password") if isinstance(data, dict) else None
+    if not isinstance(password, str) or len(password) < 8:
+        return make_response(
+            jsonify({"message": "The password is too short (8 chars minimum)."}), 400
+        )
+    if not db.adminSetPassword(userId, password):
+        return make_response(jsonify({"message": "unknown user"}), 404)
+    return make_response("", 204)
+
+
+@app.route("/admin/groups", methods=["GET", "POST"])
+def adminGroups():
+    if (denied := requireAdmin()) is not None:
+        return denied
+    if request.method == "GET":
+        return make_response(jsonify(db.adminListGroups()), 200)
+    data = request.get_json(silent=True)
+    name = data.get("name") if isinstance(data, dict) else None
+    if not isinstance(name, str) or not name.strip():
+        return make_response(jsonify({"message": "expected a name"}), 400)
+    return make_response(jsonify({"id": db.adminAddGroup(name.strip())}), 201)
+
+
+def sharedListSubscribers() -> dict[str, list[dict[str, str]]]:
+    """Shared list id -> [{user, name}] of everyone subscribed to it."""
+    subscribers: dict[str, list[dict[str, str]]] = {}
+    for key in cast(Iterable[str], redisShoppingListDB.scan_iter("lists:*")):
+        user = key.removeprefix("lists:")
+        for raw in cast(list[str], redisShoppingListDB.lrange(key, 0, -1)):
+            entry = json.loads(raw)
+            list_id = entry.get("id")
+            # skips the private list and malformed entries
+            if isinstance(list_id, str) and SHOPPING_LIST_ID_RE.fullmatch(list_id):
+                subscribers.setdefault(list_id, []).append(
+                    {"user": user, "name": entry.get("name")}
+                )
+    return subscribers
+
+
+@app.route("/admin/shoppingLists", methods=["GET"])
+def adminShoppingLists():
+    if (denied := requireAdmin()) is not None:
+        return denied
+    subscribers = sharedListSubscribers()
+    ids = {
+        key.removeprefix("shared:")
+        for key in cast(Iterable[str], redisShoppingListDB.scan_iter("shared:*"))
+    } | subscribers.keys()
+    lists = []
+    for list_id in sorted(ids):
+        updated = redisStatsDB.zscore(LIST_UPDATED_KEY, f"shared:{list_id}")
+        lists.append(
+            {
+                "id": list_id,
+                "itemCount": redisShoppingListDB.hlen(f"shared:{list_id}"),
+                "lastUpdated": None if updated is None else int(cast(float, updated)),
+                "subscribers": subscribers.get(list_id, []),
+            }
+        )
+    return make_response(jsonify(lists), 200)
+
+
+@app.route("/admin/shoppingLists/<string:list_id>", methods=["DELETE"])
+def adminDeleteShoppingList(list_id: str):
+    if (denied := requireAdmin()) is not None:
+        return denied
+    if not SHOPPING_LIST_ID_RE.fullmatch(list_id):
+        return make_response(jsonify({"message": "not a shared list id"}), 400)
+    for key in cast(Iterable[str], redisShoppingListDB.scan_iter("lists:*")):
+        for raw in cast(list[str], redisShoppingListDB.lrange(key, 0, -1)):
+            if json.loads(raw).get("id") == list_id:
+                redisShoppingListDB.lrem(key, 0, raw)
+    redisShoppingListDB.delete(f"shared:{list_id}")
+    redisStatsDB.zrem(LIST_UPDATED_KEY, f"shared:{list_id}")
+    return make_response("", 204)
+
+
+@app.route("/admin/uniqueRecipes", methods=["GET"])
+def adminUniqueRecipes():
+    if (denied := requireAdmin()) is not None:
+        return denied
+    recipes = []
+    for key in cast(Iterable[bytes], redisUniqueRecipeDB.scan_iter()):
+        raw = redisUniqueRecipeDB.get(key)
+        if raw is None:  # expired since the scan
+            continue
+        recipe = json.loads(cast(bytes, raw))
+        recipes.append(
+            {
+                "id": key.decode(),
+                "title": recipe.get("title") if isinstance(recipe, dict) else None,
+                "expiresIn": cast(int, redisUniqueRecipeDB.ttl(key)),
+            }
+        )
+    recipes.sort(key=lambda r: r["expiresIn"], reverse=True)
+    return make_response(jsonify(recipes), 200)
 
 
 class UserListAPI(Resource):

@@ -67,19 +67,3 @@ def test_visit_rejects_non_object(client, stats, body):
     res = client.post("/stats/visit", data=body, content_type="text/plain")
     assert res.status_code == 400
     stats.hincrby.assert_not_called()
-
-
-def test_get_stats_requires_login(client, stats, monkeypatch):
-    logout(monkeypatch)
-    assert client.get("/stats").status_code == 401
-
-
-def test_get_stats(client, stats):
-    stats.scan_iter.return_value = ["stats:2026-12", "stats:2026-11"]
-    stats.hgetall.side_effect = lambda key: {"ios|mobile|pwa": "3"}
-    res = client.get("/stats")
-    assert res.status_code == 200
-    assert res.get_json() == {
-        "2026-11": {"ios|mobile|pwa": 3},
-        "2026-12": {"ios|mobile|pwa": 3},
-    }
