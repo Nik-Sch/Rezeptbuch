@@ -6,10 +6,8 @@ import pytest
 import redis
 
 import app
-from rezeptbuch import auth, config, errors, restful
-from rezeptbuch import db as dbPackage
+from rezeptbuch import clients, config, errors
 from rezeptbuch.routes import shoppingLists
-from rezeptbuch.stores import clients
 
 
 def _fake_redis(monkeypatch: pytest.MonkeyPatch, pubsub: MagicMock) -> MagicMock:
@@ -37,7 +35,7 @@ def test_stream_releases_connection_on_disconnect(monkeypatch: pytest.MonkeyPatc
     )
     _fake_redis(monkeypatch, pubsub)
 
-    gen = shoppingLists.shoppinglist_stream("list-1")
+    gen = shoppingLists.stream("list-1")
     assert next(gen).startswith("data:")  # initial snapshot
     assert next(gen).startswith("data:")  # first pubsub message
     gen.close()  # simulate client disconnect -> GeneratorExit
@@ -52,7 +50,7 @@ def test_stream_releases_connection_on_redis_error(monkeypatch: pytest.MonkeyPat
     fake = _fake_redis(monkeypatch, pubsub)
     fake.hvals.side_effect = redis.RedisError("boom")
 
-    gen = shoppingLists.shoppinglist_stream("list-1")
+    gen = shoppingLists.stream("list-1")
 
     assert list(gen) == []  # error swallowed, nothing yielded
     pubsub.close.assert_called_once()
@@ -69,7 +67,7 @@ def test_idle_stream_emits_keepalive(monkeypatch: pytest.MonkeyPatch):
     )
     _fake_redis(monkeypatch, pubsub)
 
-    gen = shoppingLists.shoppinglist_stream("list-1")
+    gen = shoppingLists.stream("list-1")
 
     assert next(gen).startswith("data:")  # initial snapshot
     assert next(gen) == ": keepalive\n\n"
@@ -93,43 +91,33 @@ def test_keepalive_beats_reverse_proxy_read_timeout():
 def test_redis_error_handler_returns_503():
     """A redis failure maps to a retryable 503, not a 500."""
     with app.app.test_request_context():
-        resp = errors.handle_redis_error(redis.RedisError("boom"))
+        resp = errors.handle_backend_error(redis.RedisError("boom"))
     assert resp.status_code == 503
 
 
 def test_db_error_handler_returns_503():
     """A db failure maps to a retryable 503, not a 500."""
     with app.app.test_request_context():
-        resp = errors.handle_db_error(pymysql.Error("boom"))
+        resp = errors.handle_backend_error(pymysql.Error("boom"))
     assert resp.status_code == 503
 
 
-def test_error_router_sends_backend_outages_to_flask(monkeypatch: pytest.MonkeyPatch):
-    """flask-restful turns anything raised inside a Resource into its own generic
-    500 before flask's errorhandlers run, so the 503 handlers above would never
-    fire on /recipes and friends. Only backend outages bypass it."""
-    monkeypatch.setattr(
-        restful, "_flask_restful_error_router", lambda handler, e: "flask-restful"
-    )
-
-    def original_handler(e: Exception) -> str:
-        return "flask"
-
-    assert restful._error_router(original_handler, pymysql.Error("boom")) == "flask"
-    assert restful._error_router(original_handler, redis.RedisError("boom")) == "flask"
-    assert (
-        restful._error_router(original_handler, ValueError("boom")) == "flask-restful"
-    )
+def test_db_outage_is_503(client, db, login):
+    login("alice")
+    db.conn.checksum.side_effect = pymysql.Error("boom")
+    res = client.get("/recipes")
+    assert res.status_code == 503
+    assert res.get_json() == {"message": "Service temporarily unavailable"}
 
 
-def test_resource_db_outage_is_503(monkeypatch: pytest.MonkeyPatch):
-    """The error router must be installed on the app, not just defined."""
-    fake = MagicMock()
-    fake.getRecipes.side_effect = pymysql.Error("boom")
-    monkeypatch.setattr(dbPackage, "database", fake)
-    monkeypatch.setattr(
-        auth,
-        "sessionGet",
-        lambda key, default=None: "alice" if key == "userName" else default,
-    )
-    assert app.app.test_client().get("/recipes").status_code == 503
+def test_unknown_route_is_json_404(client):
+    res = client.get("/nope")
+    assert res.status_code == 404
+    assert "message" in res.get_json()
+
+
+def test_method_not_allowed_keeps_allow_header(client):
+    res = client.patch("/recipes")
+    assert res.status_code == 405
+    assert "GET" in res.headers["Allow"]
+    assert "message" in res.get_json()

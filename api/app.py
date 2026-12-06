@@ -1,14 +1,19 @@
 import os
 from datetime import timedelta
 
+import pymysql
+import redis
 from flask import Flask
 from flask_compress import Compress
 from flask_session import Session
+from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import migrations
-from rezeptbuch import db, errors, restful, routes
-from rezeptbuch.stores import clients
+from rezeptbuch import clients, db, errors, routes
+
+for name in ("FLASK_KEY", "EXPRESS_SECRET", "PUSH_PUBLIC_KEY", "PUSH_PRIVATE_KEY"):
+    assert name in os.environ, f"Missing env variable {name}"
 
 app = Flask(__name__)
 # client -> swag -> proxy (nginx) -> api: both append to X-Forwarded-For
@@ -24,15 +29,21 @@ app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 365 * 24 * 60 * 60
 # largest request is an image upload; keep in sync with proxy/nginx.conf
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
 
-errors.init(app)
+app.register_error_handler(
+    errors.ApiError, lambda e: errors.message(e.status, e.message)
+)
+app.register_error_handler(HTTPException, errors.handle_http_exception)
+app.register_error_handler(redis.RedisError, errors.handle_backend_error)
+app.register_error_handler(pymysql.Error, errors.handle_backend_error)
+app.after_request(errors.remove_header)
 for blueprint in routes.blueprints:
     app.register_blueprint(blueprint)
-restful.api.init_app(app)
+app.teardown_appcontext(db.conn.close)
 Compress(app)
 Session(app)
 
 if os.environ.get("RUN_MIGRATIONS", "1") == "1":
-    migrations.run(db.database.connect()[0])
+    migrations.run(db.conn.connect())
 
 if __name__ == "__main__":
     app.run(debug=True, port=80, host="0.0.0.0")
