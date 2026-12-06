@@ -4,6 +4,8 @@ the keys rezeptbuch/routes/shoppingLists.py resolves; unrenamed lists start empt
 Run: docker compose exec api python migrate_shopping_lists.py"""
 
 import re
+from collections.abc import Iterator
+from typing import cast
 
 import redis
 
@@ -16,7 +18,7 @@ def main() -> None:
     r = redis.StrictRedis(host="redis", port=6379, db=2, decode_responses=True)
 
     migrated = 0
-    for key in r.scan_iter():
+    for key in cast(Iterator[str], r.scan_iter()):
         if not SHOPPING_LIST_ID_RE.fullmatch(key):
             continue
         if r.type(key) != "hash":
