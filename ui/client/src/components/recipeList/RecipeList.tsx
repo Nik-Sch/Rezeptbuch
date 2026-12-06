@@ -39,7 +39,7 @@ import { List } from 'react-virtualized';
 import i18n from '../../util/i18n';
 import { CategoryMultiSelect } from '../helpers/CategoryMultiSelect';
 import { UserMultiSelect } from '../helpers/UserMultiSelect';
-import Fuse, { FuseOptionKey } from 'fuse.js';
+import { searchRecipes } from '../../util/recipeSearch';
 const sortOptions: ISort[] = [
   { key: 'date', textKey: 'sortDate' },
   { key: 'title', textKey: 'sortTitle' },
@@ -140,23 +140,6 @@ export default function RecipeList(props: IDarkThemeProps) {
     [filteredUsers],
   );
 
-  const filterRecipeBySearch = useCallback(
-    (recipe?: IRecipe) => {
-      if (searchString === '' || !recipe) {
-        return true;
-      }
-      const searchStringLower = searchString.toLocaleLowerCase();
-      return (
-        recipe.title.toLocaleLowerCase().includes(searchStringLower) ||
-        (searchInIngredients &&
-          recipe.ingredients
-            .map((v) => v.toLocaleLowerCase().includes(searchStringLower))
-            .reduce((p, c) => p || c, false))
-      );
-    },
-    [searchInIngredients, searchString],
-  );
-
   // categoryCounts
   useEffect(() => {
     const counts: Counts = {};
@@ -178,7 +161,7 @@ export default function RecipeList(props: IDarkThemeProps) {
   // #27 (scroll to top on filter)
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [filterRecipeByCategory, filterRecipeBySearch, filterRecipeByUser]);
+  }, [filterRecipeByCategory, filterRecipeByUser, searchString, searchInIngredients]);
 
   const [scrollPosition, setScrollPosition] = useSessionState(0, sessionStorageScrollPosition);
   useEffect(() => {
@@ -220,18 +203,7 @@ export default function RecipeList(props: IDarkThemeProps) {
         if (recipes) {
           const filtered = recipes.filter(filterRecipe);
           if (searchString.trim().length > 0) {
-            const keys: FuseOptionKey<IRecipe>[] = ['title'];
-            if (searchInIngredients) {
-              keys.push({ name: 'ingredients', weight: 0.5 });
-            }
-            const fuse = new Fuse(filtered, {
-              keys,
-              distance: 1000,
-              threshold: 0.25,
-              includeScore: true,
-            });
-            const fuzzied = fuse.search(searchString);
-            setRecipesToShow(fuzzied.map((r) => r.item));
+            setRecipesToShow(searchRecipes(filtered, searchString, searchInIngredients));
           } else {
             setRecipesToShow(filtered.sort(sortRecipes));
           }
@@ -241,10 +213,11 @@ export default function RecipeList(props: IDarkThemeProps) {
     );
   }, [
     filterRecipeByCategory,
-    filterRecipeBySearch,
     filterRecipeByUser,
     mobile,
     recipes,
+    searchInIngredients,
+    searchString,
     sortingOrder,
   ]);
 
