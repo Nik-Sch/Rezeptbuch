@@ -1,0 +1,34 @@
+@use '@blueprintjs/core/lib/scss/variables' as bp;
+
+.#{bp.$bp-ns}-dialog.crop-dialog {
+  width: min(800px, calc(100vw - 40px));
+  &.mobile {
+    width: calc(100vw - 20px);
+    margin: 10px;
+    .crop-area {
+      height: 45vh;
+    }
+  }
+  .crop-area {
+    position: relative;
+    height: 50vh;
+    border-radius: 4px;
+    overflow: hidden;
+    background: bp.$dark-gray1;
+  }
+  .crop-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .#{bp.$bp-ns}-form-group.#{bp.$bp-ns}-inline label {
+    min-width: 90px;
+  }
+  .#{bp.$bp-ns}-form-group .#{bp.$bp-ns}-form-content {
+    flex: 1;
+    padding: 0 12px;
+  }
+}

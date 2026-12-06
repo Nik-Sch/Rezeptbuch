@@ -24,6 +24,7 @@
     "js-base64": "^3.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-easy-crop": "^6.2.5",
     "react-helmet-async": "^3.0.0",
     "react-i18next": "^17.1.4",
     "react-router": "^7.18.7",

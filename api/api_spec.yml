@@ -395,6 +395,44 @@ paths:
         '403':
           $ref: '#/components/responses/error'
 
+  /images/{name}/crop:
+    parameters:
+      - in: path
+        name: name
+        description: The image to crop
+        required: true
+        schema:
+          type: string
+    post:
+      description: >
+        Store a rotated and cropped copy of an image as a new image; the original stays.
+        The image is first turned by its exif orientation, then rotated clockwise by
+        rotation degrees, then cropped to the rect given as fractions of that result.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CropIn'
+      responses:
+        '201':
+          description: The cropped copy was stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+        '400':
+          $ref: '#/components/responses/error'
+        '401':
+          $ref: '#/components/responses/error'
+        '403':
+          $ref: '#/components/responses/error'
+        '404':
+          $ref: '#/components/responses/error'
+
   /login:
     get:
       summary: Log in the user
@@ -991,6 +1029,36 @@ components:
           type: string
       required:
       - text
+      type: object
+    CropIn:
+      description: Crop rect as fractions of the image after it is rotated clockwise by rotation.
+      properties:
+        x:
+          maximum: 1
+          minimum: 0
+          type: number
+        y:
+          maximum: 1
+          minimum: 0
+          type: number
+        width:
+          exclusiveMinimum: 0
+          maximum: 1
+          type: number
+        height:
+          exclusiveMinimum: 0
+          maximum: 1
+          type: number
+        rotation:
+          default: 0
+          maximum: 360
+          minimum: -360
+          type: number
+      required:
+      - x
+      - y
+      - width
+      - height
       type: object
     Group:
       properties:

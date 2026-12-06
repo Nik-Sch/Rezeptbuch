@@ -13,6 +13,7 @@ from pydantic import (
     JsonValue,
     RootModel,
     StrictBool,
+    StrictFloat,
     StrictInt,
     StrictStr,
     field_validator,
@@ -96,6 +97,26 @@ class RecipeIn(BaseModel):
         if not all(map(isValidImageName, unique)):
             raise userMessage("Invalid images")
         return unique
+
+
+Fraction = Annotated[StrictFloat, Field(ge=0, le=1)]
+
+
+class CropIn(BaseModel):
+    """Crop rect as fractions of the image after it is rotated clockwise by rotation."""
+
+    x: Fraction
+    y: Fraction
+    width: Annotated[StrictFloat, Field(gt=0, le=1)]
+    height: Annotated[StrictFloat, Field(gt=0, le=1)]
+    rotation: Annotated[StrictFloat, Field(ge=-360, le=360)] = 0
+
+    @model_validator(mode="after")
+    def _inside(self) -> "CropIn":
+        # float noise from the client may overshoot a little; the route clamps
+        if self.x + self.width > 1.001 or self.y + self.height > 1.001:
+            raise userMessage("The crop area exceeds the image.")
+        return self
 
 
 class CommentIn(BaseModel):

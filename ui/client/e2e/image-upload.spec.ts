@@ -53,6 +53,36 @@ test.describe('recipe images', () => {
     await expect(page.locator('img.main-image')).toHaveAttribute('src', new RegExp(second));
   });
 
+  test('crops and rotates an uploaded image into a new one', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('a[href="/recipes/new"]').click();
+    await expect(page).toHaveURL(/\/recipes\/new$/);
+
+    await page.locator('input[type="file"]').setInputFiles([fixture('upload.png')]);
+    await expect(page.locator('.image-strip .strip-thumbnail')).toHaveCount(1, {
+      timeout: 15_000,
+    });
+    const [original] = await stripImages(page);
+
+    await page.locator('.strip-crop').click();
+    const dialog = page.locator('.crop-dialog');
+    await expect(dialog.locator('.reactEasyCrop_Image')).toBeVisible();
+    await dialog.getByText('1:1', { exact: true }).click();
+    await dialog.getByRole('button', { name: 'Rotate right' }).click();
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect.poll(async () => (await stripImages(page))[0]).not.toBe(original);
+    const [cropped] = await stripImages(page);
+    const size = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
+    }, `/api/images/${cropped}`);
+    expect(size[0]).toBe(size[1]);
+  });
+
   test('rejects non-image files with a toast', async ({ page }) => {
     await page.goto('/');
     await page.locator('a[href="/recipes/new"]').click();

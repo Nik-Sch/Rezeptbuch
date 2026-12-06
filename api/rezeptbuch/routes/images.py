@@ -4,12 +4,11 @@ import os
 
 from flask import Blueprint, abort, request, send_file, send_from_directory
 from flask.typing import ResponseReturnValue
-from PIL import Image
+from PIL import Image, ImageOps
 
-from rezeptbuch import auth, clients, images
-from rezeptbuch.config import IMAGE_UPLOADER_TTL_SECONDS
+from rezeptbuch import auth, images, validation
 from rezeptbuch.errors import message
-from rezeptbuch.payloads import isValidImageName
+from rezeptbuch.payloads import CropIn, isValidImageName
 from rezeptbuch.responses import respond
 
 bp = Blueprint("images", __name__)
@@ -25,20 +24,45 @@ def upload() -> ResponseReturnValue:
     name = hashlib.sha256(file.stream.read()).hexdigest() + ".jpg"
     file.stream.seek(0)
     try:
-        images.saveJpeg(
-            Image.open(file.stream).convert("RGB"), images.IMAGE_FOLDER + name
-        )
+        images.store(auth.user(), Image.open(file.stream).convert("RGB"), name)
     except (OSError, Image.DecompressionBombError) as e:
         images.logger.error(e)
         return message(400, "File isn't an image")
-    # lets the uploader delete it before it is saved in a recipe
-    pipe = clients.security.pipeline()
-    pipe.hset(images.IMAGE_UPLOADERS_HASH, name, auth.user().user)
-    pipe.hexpire(images.IMAGE_UPLOADERS_HASH, IMAGE_UPLOADER_TTL_SECONDS, name)
-    pipe.execute()
     response = respond({"name": name}, 201)
     response.autocorrect_location_header = False
     return response
+
+
+@bp.post("/images/<string:name>/crop")
+@auth.writeAccess
+def crop(name: str) -> ResponseReturnValue:
+    area = validation.body(CropIn)
+    if not isValidImageName(name) or not os.path.exists(images.IMAGE_FOLDER + name):
+        return message(404, "Not found")
+    try:
+        # browsers show the image turned by its exif orientation; the crop refers to that
+        image = ImageOps.exif_transpose(Image.open(images.IMAGE_FOLDER + name))
+        if area.rotation % 360:
+            image = image.convert("RGB").rotate(
+                -area.rotation,
+                resample=Image.Resampling.BICUBIC,
+                expand=True,
+                fillcolor="white",
+            )
+        width, height = image.size
+        box = (
+            round(area.x * width),
+            round(area.y * height),
+            min(round((area.x + area.width) * width), width),
+            min(round((area.y + area.height) * height), height),
+        )
+        if box[2] <= box[0] or box[3] <= box[1]:
+            return message(400, "The crop area is empty.")
+        cropped = images.store(auth.user(), image.crop(box).convert("RGB"))
+    except (OSError, Image.DecompressionBombError) as e:
+        images.logger.error(e)
+        return message(400, "File isn't an image")
+    return respond({"name": cropped}, 201)
 
 
 @bp.get("/images/<string:name>")

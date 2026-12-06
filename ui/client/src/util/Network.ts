@@ -204,6 +204,14 @@ export function getHeaders(): Headers {
   return headers;
 }
 
+export interface ICropArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+}
+
 export interface IUploadCallbacks {
   onUploadProgress: (event: AxiosProgressEvent) => void;
   onSuccess: (response: AxiosResponse) => void;
@@ -312,6 +320,21 @@ class Recipes {
     });
     await this.fetchData();
     return result.status === 200;
+  }
+
+  /** Stores a cropped copy; area is in fractions of the image rotated clockwise by rotation. */
+  public async cropImage(image: string, area: ICropArea): Promise<string | undefined> {
+    const headers = getHeaders();
+    headers.append('Content-Type', 'application/json');
+    const result = await fetch(`/api/images/${image}/crop`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(area),
+    });
+    if (result.status !== 201) {
+      return undefined;
+    }
+    return ((await result.json()) as { name: string }).name;
   }
 
   public async deleteImage(image: string): Promise<boolean> {

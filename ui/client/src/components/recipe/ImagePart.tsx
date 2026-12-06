@@ -9,6 +9,7 @@ import './ImagePart.scss';
 import { useMobile, useWindowDimensions } from '../helpers/CustomHooks';
 import { ImageCarousel } from './ImageCarousel';
 import { ImageStrip } from './ImageStrip';
+import { CropDialog } from './CropDialog';
 import { MAX_RECIPE_IMAGES, useImageUpload } from './useImageUpload';
 
 export interface IImagePartProps {
@@ -31,6 +32,7 @@ export default function ImagePart(props: IImagePartProps) {
 
   const [lightboxIndex, setLightboxIndex] = useState<number>();
   const [dragOver, setDragOver] = useState(false);
+  const [cropping, setCropping] = useState<string>();
 
   const images = props.images;
   const main = images.at(0);
@@ -53,6 +55,13 @@ export default function ImagePart(props: IImagePartProps) {
     void addFiles(filesOf(event));
 
   const setImages = (next: string[]) => props.setImages?.(() => next);
+
+  const handleCropped = (name: string) => {
+    const old = cropping;
+    setCropping(undefined);
+    props.onUploaded?.([name]);
+    props.setImages?.((prev) => unique(prev.map((image) => (image === old ? name : image))));
+  };
 
   const dropZoneProps = {
     onDragOver: (event: React.DragEvent) => {
@@ -94,6 +103,7 @@ export default function ImagePart(props: IImagePartProps) {
         setImages={setImages}
         onAddFiles={handleAddFiles}
         canAdd={images.length < MAX_RECIPE_IMAGES}
+        onCrop={setCropping}
       />
     );
     return (
@@ -106,12 +116,22 @@ export default function ImagePart(props: IImagePartProps) {
           className="main-image"
           fallback={false}
           image={main}
+          onClick={() => setCropping(main)}
+          imageProps={{ title: t('cropImage') }}
         />
         {strip}
         {images.length > 1 && (
           <div className={classNames(Classes.TEXT_MUTED, Classes.TEXT_SMALL, 'image-hint')}>
             {t('reorderImagesHint')}
           </div>
+        )}
+        {cropping && (
+          <CropDialog
+            key={cropping}
+            image={cropping}
+            onClose={() => setCropping(undefined)}
+            onCropped={handleCropped}
+          />
         )}
       </div>
     );
