@@ -14,6 +14,7 @@ logger = logging.getLogger("recipes.util")
 logger.handlers = [RichHandler(logging.INFO, markup=True, console=Console(width=250))]
 logger.setLevel(logging.INFO)
 
+ER_DUP_ENTRY = 1062  # mysql error code of a unique key violation
 IMAGE_NAME_RE = re.compile(r"[0-9A-Za-z_-]+\.jpe?g", re.IGNORECASE)
 
 
@@ -405,12 +406,15 @@ class Database:
                 "INSERT INTO `user` (`user`, `encrypted`, `readOnly`, `groupId`, `createdAt`) "
                 "VALUES (%s, %s, '0', 0, CURRENT_TIMESTAMP());"
             )
-            if cur.execute(query, [username, hash]) == 1:
-                return True
+            try:
+                return cur.execute(query, [username, hash]) == 1
+            except pymysql.IntegrityError as e:
+                if e.args[0] == ER_DUP_ENTRY:
+                    return False
+                raise
         finally:
             conn.commit()
             conn.close()
-        return False
 
     def getUserFlags(self, username) -> dict[str, bool] | None:
         """{write, admin} for an existing user; also records them as seen."""
