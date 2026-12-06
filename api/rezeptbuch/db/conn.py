@@ -2,7 +2,7 @@ import os
 from typing import Any, cast
 
 import pymysql
-from flask import Flask, g
+from flask import g
 from pymysql.connections import Connection
 from pymysql.constants import CLIENT
 from pymysql.cursors import DictCursor
@@ -53,16 +53,15 @@ def checksum(table: str) -> int:
     return int(row["Checksum"])
 
 
-def commit():
+def write(query: str, params: list[Any] | None = None) -> DictCursor:
+    """Executes and commits."""
+    cur = execute(query, params)
     connection().commit()
+    return cur
 
 
-def _close(_error: BaseException | None):
+def close(_error: BaseException | None):
     # uncommitted writes are rolled back by the server when the connection closes
     conn = cast(DbConnection | None, g.pop("db", None))
     if conn is not None:
         conn.close()
-
-
-def init(app: Flask):
-    app.teardown_appcontext(_close)

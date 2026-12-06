@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 import app
-from rezeptbuch import auth, config, images, passwords
+from rezeptbuch import auth, config, images
 from rezeptbuch.db import users as dbUsers
 from rezeptbuch.models import Recipe
 from rezeptbuch.payloads import PushSubscription, isValidImageName
@@ -136,7 +136,7 @@ def test_client_ip_from_proxy_chain(client, monkeypatch: pytest.MonkeyPatch):
 
 
 def test_login_throttled_after_max_failures(db, redisMock):
-    db.users.passwordHash.return_value = passwords.hash("correct horse")
+    db.users.passwordHash.return_value = auth.hashPassword("correct horse")
     redisMock.security.hget.return_value = str(config.LOGIN_MAX_FAILURES)
     with app.app.test_request_context(environ_base={"REMOTE_ADDR": "203.0.113.5"}):
         assert auth.verify_password("alice", "correct horse") is False
@@ -145,7 +145,7 @@ def test_login_throttled_after_max_failures(db, redisMock):
 
 
 def test_login_failure_is_counted_per_ip(db, redisMock):
-    db.users.passwordHash.return_value = passwords.hash("correct horse")
+    db.users.passwordHash.return_value = auth.hashPassword("correct horse")
     pipe = redisMock.security.pipeline.return_value
     with app.app.test_request_context(environ_base={"REMOTE_ADDR": "203.0.113.5"}):
         assert auth.verify_password("alice", "wrong") is False
@@ -159,10 +159,10 @@ def test_login_failure_is_counted_per_ip(db, redisMock):
 def test_unknown_user_still_hashes(db, monkeypatch: pytest.MonkeyPatch):
     db.users.passwordHash.return_value = None
     verify = MagicMock(return_value=True)
-    monkeypatch.setattr(passwords, "verify", verify)
+    monkeypatch.setattr(auth.pbkdf2_sha256, "verify", verify)
     with app.app.test_request_context():
         assert auth.verify_password("nobody", "x") is False
-    verify.assert_called_once_with("x", passwords.DUMMY_HASH)
+    verify.assert_called_once_with("x", auth.DUMMY_HASH)
 
 
 @pytest.mark.parametrize(
@@ -207,7 +207,7 @@ def test_register_existing_username_conflicts(client, db):
 
 
 def _insert_raises(monkeypatch: pytest.MonkeyPatch, error: Exception):
-    monkeypatch.setattr(dbUsers, "execute", MagicMock(side_effect=error))
+    monkeypatch.setattr(dbUsers, "write", MagicMock(side_effect=error))
 
 
 def test_add_user_duplicate_returns_false(monkeypatch):

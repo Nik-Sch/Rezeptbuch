@@ -2,7 +2,7 @@
 
 import json
 import re
-from typing import Annotated, cast
+from typing import Annotated, Literal, cast, get_args
 from urllib.parse import urlsplit
 
 from pydantic import (
@@ -137,17 +137,16 @@ class ShoppingListItem(BaseModel):
         return data
 
 
-def _length(data: object) -> int:
-    return len(cast(list[object], data)) if isinstance(data, list) else 0
-
-
 class ShoppingListItems(RootModel[list[ShoppingListItem]]):
     @model_validator(mode="before")
     @classmethod
     def _count(cls, data: object) -> object:
-        if _length(data) > MAX_SHOPPING_LIST_ITEMS:
+        if (
+            isinstance(data, list)
+            and len(cast(list[object], data)) > MAX_SHOPPING_LIST_ITEMS
+        ):
             raise tooLarge("Too many elements")
-        return data
+        return cast(object, data)
 
 
 # The api POSTs to subscription endpoints, so only the browsers' push services
@@ -196,37 +195,25 @@ class PushSubscription(BaseModel):
         return value
 
 
-STATS_FIELDS = {
-    "os": ("ios", "android", "windows", "macos", "linux"),
-    "layout": ("mobile", "desktop"),
-    "mode": ("pwa", "browser"),
-}
-
-
-def _statsValue(key: str):
-    allowed = STATS_FIELDS[key]
-    return BeforeValidator(
-        lambda v: v if isinstance(v, str) and v in allowed else "other"
-    )
-
-
-def _statsField(key: str):
-    return Field(
-        default="other",
-        validate_default=True,
-        description=f"One of {', '.join(STATS_FIELDS[key])}; anything else counts as other.",
-    )
-
-
 class Visit(BaseModel):
-    """One app open, counted per os|layout|mode."""
+    """One app open, counted per os|layout|mode; other values count as "other"."""
 
-    os: Annotated[str, _statsValue("os")] = _statsField("os")
-    layout: Annotated[str, _statsValue("layout")] = _statsField("layout")
-    mode: Annotated[str, _statsValue("mode")] = _statsField("mode")
+    os: Literal["ios", "android", "windows", "macos", "linux", "other"] = "other"
+    layout: Literal["mobile", "desktop", "other"] = "other"
+    mode: Literal["pwa", "browser", "other"] = "other"
 
-    def field(self) -> str:
-        return f"{self.os}|{self.layout}|{self.mode}"
+    @model_validator(mode="before")
+    @classmethod
+    def _other(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        values = cast(dict[str, object], data)
+        return {
+            name: value
+            if (value := values.get(name)) in get_args(field.annotation)
+            else "other"
+            for name, field in cls.model_fields.items()
+        }
 
 
 class UniqueRecipe(RootModel[dict[str, JsonValue]]):

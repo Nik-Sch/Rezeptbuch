@@ -1,4 +1,4 @@
-from rezeptbuch.db.conn import commit, execute, fetchall
+from rezeptbuch.db.conn import fetchall, write
 from rezeptbuch.models import Category, CurrentUser
 
 
@@ -12,8 +12,7 @@ def forGroup(groupId: int) -> list[Category]:
 
 
 def add(user: CurrentUser, name: str) -> int:
-    cur = execute(
+    cur = write(
         "INSERT INTO `category` (`name`, `userId`) VALUES (%s, %s);", [name, user.id]
     )
-    commit()
     return cur.lastrowid

@@ -1,5 +1,4 @@
-from rezeptbuch import passwords
-from rezeptbuch.db.conn import commit, execute, fetchall, fetchone
+from rezeptbuch.db.conn import fetchall, fetchone, write
 from rezeptbuch.models import AdminUser, Group
 
 _USERS = (
@@ -26,32 +25,25 @@ def user(userId: int) -> AdminUser | None:
 
 
 def updateUser(userId: int, groupId: int | None, readOnly: bool | None) -> bool:
-    """False if the user doesn't exist."""
-    if fetchone("SELECT 1 FROM `user` WHERE `id` = %s;", [userId]) is None:
-        return False
-    if groupId is not None:
-        execute("UPDATE `user` SET `groupId` = %s WHERE `id` = %s;", [groupId, userId])
-    if readOnly is not None:
-        execute(
-            "UPDATE `user` SET `readOnly` = %s WHERE `id` = %s;",
-            [int(readOnly), userId],
-        )
-    commit()
-    return True
-
-
-def setPassword(userId: int, password: str) -> bool:
-    cur = execute(
-        "UPDATE `user` SET `encrypted` = %s WHERE `id` = %s;",
-        [passwords.hash(password), userId],
+    """None keeps the value. False if the user doesn't exist."""
+    cur = write(
+        "UPDATE `user` SET `groupId` = COALESCE(%s, `groupId`), "
+        "`readOnly` = COALESCE(%s, `readOnly`) WHERE `id` = %s;",
+        [groupId, None if readOnly is None else int(readOnly), userId],
     )
-    commit()
+    return cur.rowcount == 1
+
+
+def setPassword(userId: int, passwordHash: str) -> bool:
+    cur = write(
+        "UPDATE `user` SET `encrypted` = %s WHERE `id` = %s;",
+        [passwordHash, userId],
+    )
     return cur.rowcount == 1
 
 
 def deleteUser(userId: int):
-    execute("DELETE FROM `user` WHERE `id` = %s;", [userId])
-    commit()
+    write("DELETE FROM `user` WHERE `id` = %s;", [userId])
 
 
 def groups() -> list[Group]:
@@ -70,14 +62,12 @@ def groupExists(groupId: int) -> bool:
 
 
 def addGroup(name: str) -> int:
-    cur = execute("INSERT INTO `group` (`name`) VALUES (%s);", [name])
-    commit()
+    cur = write("INSERT INTO `group` (`name`) VALUES (%s);", [name])
     return cur.lastrowid
 
 
 def deleteGroup(groupId: int):
-    execute("DELETE FROM `group` WHERE `id` = %s;", [groupId])
-    commit()
+    write("DELETE FROM `group` WHERE `id` = %s;", [groupId])
 
 
 def recipesPerMonth() -> dict[str, int]:

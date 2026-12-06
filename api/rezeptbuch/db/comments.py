@@ -1,4 +1,4 @@
-from rezeptbuch.db.conn import commit, execute, fetchall, fetchone
+from rezeptbuch.db.conn import fetchall, fetchone, write
 from rezeptbuch.models import Comment, CurrentUser
 
 _FOR_GROUP = (
@@ -19,11 +19,10 @@ def get(groupId: int, commentId: int) -> Comment | None:
 
 
 def add(user: CurrentUser, text: str, recipeId: int) -> Comment:
-    cur = execute(
+    cur = write(
         "INSERT INTO `comment` (`text`, `userId`, `recipeId`) VALUES (%s, %s, %s);",
         [text, user.id, recipeId],
     )
-    commit()
     comment = get(user.groupId, cur.lastrowid)
     assert comment is not None
     return comment
@@ -31,19 +30,17 @@ def add(user: CurrentUser, text: str, recipeId: int) -> Comment:
 
 def update(user: CurrentUser, commentId: int, text: str) -> bool:
     """False if the user has no such comment."""
-    cur = execute(
+    cur = write(
         "UPDATE `comment` SET `text` = %s, `editedDate` = CURRENT_TIMESTAMP() "
         "WHERE `id` = %s AND `userId` = %s;",
         [text, commentId, user.id],
     )
-    commit()
     return cur.rowcount == 1
 
 
 def delete(user: CurrentUser, commentId: int) -> bool:
-    cur = execute(
+    cur = write(
         "DELETE FROM `comment` WHERE `id` = %s AND `userId` = %s;",
         [commentId, user.id],
     )
-    commit()
     return cur.rowcount == 1

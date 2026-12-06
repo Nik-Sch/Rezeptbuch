@@ -18,10 +18,12 @@ os.environ.setdefault("MYSQL_DATABASE", "test")
 os.environ.setdefault("RUN_MIGRATIONS", "0")
 
 import app  # noqa: E402
-from rezeptbuch import auth  # noqa: E402
+from rezeptbuch import (
+    auth,  # noqa: E402
+    clients,  # noqa: E402
+)
 from rezeptbuch import db as dbPackage  # noqa: E402
 from rezeptbuch.models import CurrentUser  # noqa: E402
-from rezeptbuch.stores import clients  # noqa: E402
 
 REDIS_CLIENTS = (
     "sessions",
@@ -40,7 +42,7 @@ type Login = Callable[..., CurrentUser | None]
 
 
 class FakeRedis:
-    """The mocks standing in for stores.clients."""
+    """The mocks standing in for rezeptbuch.clients."""
 
     def __init__(self):
         self.sessions = MagicMock()

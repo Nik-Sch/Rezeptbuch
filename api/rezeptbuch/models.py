@@ -16,15 +16,10 @@ from pydantic import (
     computed_field,
 )
 
-
-def rfc822(value: datetime) -> str:
-    # naive db timestamps are UTC, e.g. "Sun, 06 Dec 2026 15:13:07 -0000"
-    return formatdate(timegm(value.utctimetuple()))
-
-
 Rfc822 = Annotated[
     datetime,
-    PlainSerializer(rfc822, return_type=str),
+    # naive db timestamps are UTC, e.g. "Sun, 06 Dec 2026 15:13:07 -0000"
+    PlainSerializer(lambda v: formatdate(timegm(v.utctimetuple())), return_type=str),
     WithJsonSchema(
         {"type": "string", "examples": ["Sun, 06 Dec 2026 15:13:07 -0000"]},
         mode="serialization",

@@ -6,9 +6,8 @@ import pytest
 import redis
 
 import app
-from rezeptbuch import config, errors
+from rezeptbuch import clients, config, errors
 from rezeptbuch.routes import shoppingLists
-from rezeptbuch.stores import clients
 
 
 def _fake_redis(monkeypatch: pytest.MonkeyPatch, pubsub: MagicMock) -> MagicMock:
@@ -92,14 +91,14 @@ def test_keepalive_beats_reverse_proxy_read_timeout():
 def test_redis_error_handler_returns_503():
     """A redis failure maps to a retryable 503, not a 500."""
     with app.app.test_request_context():
-        resp = errors.handle_redis_error(redis.RedisError("boom"))
+        resp = errors.handle_backend_error(redis.RedisError("boom"))
     assert resp.status_code == 503
 
 
 def test_db_error_handler_returns_503():
     """A db failure maps to a retryable 503, not a 500."""
     with app.app.test_request_context():
-        resp = errors.handle_db_error(pymysql.Error("boom"))
+        resp = errors.handle_backend_error(pymysql.Error("boom"))
     assert resp.status_code == 503
 
 

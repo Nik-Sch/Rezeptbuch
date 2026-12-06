@@ -1,15 +1,18 @@
+"""Redis db 0: session id -> {"sub": PushSubscription, "userName"}."""
+
 import json
 import os
-from typing import Any
+from collections.abc import Iterator
+from typing import Any, cast
 
-from flask import Blueprint, Response
+from flask import Blueprint
+from flask.typing import ResponseReturnValue
 from pywebpush import webpush  # pyright: ignore[reportUnknownVariableType]
 
-from rezeptbuch import auth, validation
+from rezeptbuch import auth, clients, validation
 from rezeptbuch.log import getLogger
 from rezeptbuch.payloads import PushSubscription
-from rezeptbuch.responses import empty, respond
-from rezeptbuch.stores import push
+from rezeptbuch.responses import respond
 
 logger = getLogger("recipes.push")
 
@@ -17,18 +20,27 @@ bp = Blueprint("push", __name__)
 
 
 @bp.get("/webpush_public_key")
-def publicKey() -> Response:
+def publicKey() -> ResponseReturnValue:
     return respond({"public_key": os.environ["PUSH_PUBLIC_KEY"]})
 
 
 @bp.post("/subscriptions/")
 @auth.loginRequired
-def subscribe() -> Response:
+def subscribe() -> ResponseReturnValue:
     sub = validation.body(PushSubscription)
     sessionId = auth.sessionGet("id") or "-1"
-    push.subscribe(sessionId, sub, auth.user().user)
+    value = {"sub": sub.model_dump(), "userName": auth.user().user}
+    clients.notifications.set(sessionId, json.dumps(value))
     logger.info(f"subscribed, {sessionId=}")
-    return empty()
+    return ""
+
+
+def subscriptions() -> Iterator[tuple[bytes, Any]]:
+    """(key, {"sub", "userName"}) of all subscriptions."""
+    for key in cast(Iterator[bytes], clients.notifications.scan_iter()):
+        raw = cast(bytes | None, clients.notifications.get(key))
+        if raw is not None:  # expired since the scan
+            yield key, json.loads(raw)
 
 
 def notifyNewRecipe(
@@ -40,7 +52,7 @@ def notifyNewRecipe(
     """Pushes to the author's group, except the author's own session. Runs in a
     thread outside the request, so the db lookups are passed in."""
     logger.info(f"sending notifications, but not to {exclude=}")
-    for key, value in push.subscriptions():
+    for key, value in subscriptions():
         try:
             if (
                 key.decode() == exclude
@@ -58,4 +70,4 @@ def notifyNewRecipe(
             logger.info(f"sent to {key=}")
         except Exception as e:
             logger.info(f"removing {key=} because of {e=}")
-            push.remove(key)
+            clients.notifications.delete(key)

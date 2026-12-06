@@ -10,7 +10,7 @@ def test_spec_schemas_match_models():
 
 
 def test_spec_refs_resolve():
-    spec = yaml.safe_load(openapi.spec())
+    spec = yaml.safe_load(openapi.SPEC.read_text())
     defined = set(spec["components"]["schemas"])
-    used = set(re.findall(r"#/components/schemas/(\w+)", openapi.spec()))
+    used = set(re.findall(r"#/components/schemas/(\w+)", openapi.SPEC.read_text()))
     assert used <= defined

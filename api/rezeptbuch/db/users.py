@@ -1,7 +1,6 @@
 import pymysql
 
-from rezeptbuch import passwords
-from rezeptbuch.db.conn import commit, execute, fetchall, fetchone
+from rezeptbuch.db.conn import fetchall, fetchone, write
 from rezeptbuch.models import CurrentUser, User
 
 ER_DUP_ENTRY = 1062  # mysql error code of a unique key violation
@@ -34,27 +33,25 @@ def passwordHash(name: str) -> str | None:
     return None if row is None else row["encrypted"]
 
 
-def add(name: str, password: str) -> bool:
+def add(name: str, passwordHash: str) -> bool:
     """False if the name is taken."""
     try:
-        execute(
+        write(
             "INSERT INTO `user` (`user`, `encrypted`, `readOnly`, `groupId`, `createdAt`) "
             "VALUES (%s, %s, '0', 0, CURRENT_TIMESTAMP());",
-            [name, passwords.hash(password)],
+            [name, passwordHash],
         )
     except pymysql.IntegrityError as e:
         if e.args[0] == ER_DUP_ENTRY:
             return False
         raise
-    commit()
     return True
 
 
 def touchLastSeen(userId: int):
     """Records the user as seen, at most hourly."""
-    execute(
+    write(
         "UPDATE `user` SET `lastSeen` = CURRENT_TIMESTAMP() WHERE `id` = %s "
         "AND (`lastSeen` IS NULL OR `lastSeen` < NOW() - INTERVAL 1 HOUR);",
         [userId],
     )
-    commit()

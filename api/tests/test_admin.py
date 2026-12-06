@@ -5,7 +5,7 @@ import pytest
 from conftest import FLASK_SESSION_INTERFACE
 
 import app
-from rezeptbuch import config
+from rezeptbuch import auth, config
 from rezeptbuch.models import AdminUser, Group
 from rezeptbuch.routes import admin
 
@@ -105,7 +105,8 @@ def test_set_password_length(client, db):
     assert client.put(url, json={"password": "short"}).status_code == 400
     db.admin.setPassword.assert_not_called()
     assert client.put(url, json={"password": "longenough"}).status_code == 204
-    db.admin.setPassword.assert_called_once_with(3, "longenough")
+    userId, hashed = db.admin.setPassword.call_args.args
+    assert userId == 3 and auth.pbkdf2_sha256.verify("longenough", hashed)
 
 
 def test_add_group(client, db):

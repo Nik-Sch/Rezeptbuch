@@ -42,7 +42,3 @@ def validate[M: BaseModel](model: type[M], data: object) -> M:
 def body[M: BaseModel](model: type[M], *, force: bool = False) -> M:
     """The json body as model; force parses any content type (sendBeacon's text/plain)."""
     return validate(model, request.get_json(force=force, silent=True))
-
-
-def args[M: BaseModel](model: type[M]) -> M:
-    return validate(model, request.args.to_dict())

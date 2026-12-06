@@ -1,4 +1,5 @@
-from flask import Blueprint, Response
+from flask import Blueprint
+from flask.typing import ResponseReturnValue
 
 from rezeptbuch import auth, db, validation
 from rezeptbuch.payloads import CategoryIn
@@ -9,7 +10,7 @@ bp = Blueprint("categories", __name__)
 
 @bp.get("/categories")
 @auth.loginRequired
-def listCategories() -> Response:
+def listCategories() -> ResponseReturnValue:
     return checksummed(
         "category", "categories", lambda: db.categories.forGroup(auth.user().groupId)
     )
@@ -17,6 +18,6 @@ def listCategories() -> Response:
 
 @bp.post("/categories")
 @auth.writeAccess
-def addCategory() -> Response:
+def addCategory() -> ResponseReturnValue:
     data = validation.body(CategoryIn)
     return respond({"id": db.categories.add(auth.user(), data.name)})

@@ -1,6 +1,6 @@
 import json
 
-from rezeptbuch.db.conn import commit, execute, fetchall, fetchone
+from rezeptbuch.db.conn import fetchall, fetchone, write
 from rezeptbuch.models import CurrentUser, Recipe
 from rezeptbuch.payloads import RecipeIn
 
@@ -20,7 +20,7 @@ def get(recipeId: int) -> Recipe | None:
 
 
 def insert(user: CurrentUser, recipe: RecipeIn, images: list[str]) -> Recipe:
-    cur = execute(
+    cur = write(
         "INSERT INTO `recipe` (`title`, `categoryId`, `ingredients`, `description`, "
         "`images`, `userId`) VALUES (%s, %s, %s, %s, %s, %s);",
         [
@@ -32,7 +32,6 @@ def insert(user: CurrentUser, recipe: RecipeIn, images: list[str]) -> Recipe:
             user.id,
         ],
     )
-    commit()
     inserted = get(cur.lastrowid)
     assert inserted is not None
     return inserted
@@ -42,7 +41,7 @@ def update(
     user: CurrentUser, recipeId: int, recipe: RecipeIn, images: list[str] | None
 ) -> bool:
     """images None keeps the stored ones. False if the user has no such recipe."""
-    cur = execute(
+    cur = write(
         "UPDATE `recipe` SET `title` = %s, `categoryId` = %s, `ingredients` = %s, "
         "`description` = %s, `images` = COALESCE(%s, `images`) "
         "WHERE `id` = %s AND `userId` = %s;",
@@ -56,7 +55,6 @@ def update(
             user.id,
         ],
     )
-    commit()
     return cur.rowcount == 1
 
 
@@ -70,10 +68,9 @@ def imagesOf(user: CurrentUser, recipeId: int) -> list[str] | None:
 
 
 def delete(user: CurrentUser, recipeId: int) -> bool:
-    cur = execute(
+    cur = write(
         "DELETE FROM `recipe` WHERE `id` = %s AND `userId` = %s;", [recipeId, user.id]
     )
-    commit()
     return cur.rowcount == 1
 
 

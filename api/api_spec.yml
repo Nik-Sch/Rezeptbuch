@@ -1138,19 +1138,31 @@ components:
       - password
       type: object
     Visit:
-      description: One app open, counted per os|layout|mode.
+      description: One app open, counted per os|layout|mode; other values count as "other".
       properties:
         os:
           default: other
-          description: One of ios, android, windows, macos, linux; anything else counts as other.
+          enum:
+          - ios
+          - android
+          - windows
+          - macos
+          - linux
+          - other
           type: string
         layout:
           default: other
-          description: One of mobile, desktop; anything else counts as other.
+          enum:
+          - mobile
+          - desktop
+          - other
           type: string
         mode:
           default: other
-          description: One of pwa, browser; anything else counts as other.
+          enum:
+          - pwa
+          - browser
+          - other
           type: string
       type: object
   responses:

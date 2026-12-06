@@ -57,15 +57,11 @@ def render() -> str:
     return "  schemas:\n" + "".join(f"    {line}\n" for line in body.splitlines())
 
 
-def spec() -> str:
-    return SPEC.read_text()
-
-
 def current() -> str:
-    match = BLOCK.search(spec())
+    match = BLOCK.search(SPEC.read_text())
     assert match is not None, "api_spec.yml has no components.schemas"
     return match.group(0)
 
 
 if __name__ == "__main__":
-    SPEC.write_text(BLOCK.sub(lambda _: render(), spec(), count=1))
+    SPEC.write_text(BLOCK.sub(lambda _: render(), SPEC.read_text(), count=1))
