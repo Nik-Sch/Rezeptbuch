@@ -1,4 +1,4 @@
-openapi: '3.0.2'
+openapi: '3.1.0'
 info:
   title: RecipeV2
   version: '1.0'
@@ -31,7 +31,7 @@ paths:
                   users:
                     type: array
                     items:
-                      $ref: '#/components/schemas/user'
+                      $ref: '#/components/schemas/User'
 
         '204':
           description: OK
@@ -44,15 +44,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                username:
-                  type: string
-                password:
-                  type: string
-              required:
-                - username
-                - password
+              $ref: '#/components/schemas/UserRegister'
       responses:
         '200':
           description: Account successfully created
@@ -89,7 +81,7 @@ paths:
                   recipes:
                     type: array
                     items:
-                      $ref: '#/components/schemas/recipe'
+                      $ref: '#/components/schemas/Recipe'
 
         '204':
           description: OK
@@ -102,7 +94,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/recipe'
+              $ref: '#/components/schemas/RecipeIn'
       responses:
         '401':
           $ref: '#/components/responses/error'
@@ -115,7 +107,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/recipe'
+                $ref: '#/components/schemas/Recipe'
 
   /recipes/{recipeId}:
     parameters:
@@ -136,7 +128,7 @@ paths:
                 type: object
                 properties:
                   recipe:
-                    $ref: '#/components/schemas/recipe'
+                    $ref: '#/components/schemas/Recipe'
                 required:
                   - recipe
         '401':
@@ -150,7 +142,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/recipe'
+              $ref: '#/components/schemas/RecipeIn'
       responses:
         '200':
           description: Recipe modified
@@ -195,7 +187,7 @@ paths:
                   comments:
                     type: array
                     items:
-                      $ref: '#/components/schemas/comment'
+                      $ref: '#/components/schemas/Comment'
 
         '204':
           description: OK
@@ -208,7 +200,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/comment'
+              $ref: '#/components/schemas/CommentIn'
       responses:
         '401':
           $ref: '#/components/responses/error'
@@ -221,7 +213,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/comment'
+                $ref: '#/components/schemas/Comment'
 
   /comments/{commentId}:
     parameters:
@@ -242,7 +234,7 @@ paths:
                 type: object
                 properties:
                   comment:
-                    $ref: '#/components/schemas/comment'
+                    $ref: '#/components/schemas/Comment'
                 required:
                   - comment
         '401':
@@ -256,7 +248,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/comment'
+              $ref: '#/components/schemas/CommentUpdate'
       responses:
         '200':
           description: Comment modified
@@ -302,7 +294,7 @@ paths:
                   categories:
                     type: array
                     items:
-                      $ref: '#/components/schemas/category'
+                      $ref: '#/components/schemas/Category'
 
         '204':
           description: OK
@@ -315,7 +307,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/category'
+              $ref: '#/components/schemas/CategoryIn'
       responses:
         '401':
           $ref: '#/components/responses/error'
@@ -328,7 +320,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/comment'
+                type: object
+                properties:
+                  id:
+                    type: integer
 
   /images:
     post:
@@ -454,17 +449,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                os:
-                  type: string
-                  enum: [ios, android, windows, macos, linux, other]
-                layout:
-                  type: string
-                  enum: [mobile, desktop]
-                mode:
-                  type: string
-                  enum: [pwa, browser]
+              $ref: '#/components/schemas/Visit'
       responses:
         '204':
           description: Counted.
@@ -524,30 +509,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    id:
-                      type: integer
-                    user:
-                      type: string
-                    groupId:
-                      type: integer
-                    readOnly:
-                      type: boolean
-                    isAdmin:
-                      type: boolean
-                    createdAt:
-                      type: integer
-                      nullable: true
-                    lastSeen:
-                      type: integer
-                      nullable: true
-                    recipeCount:
-                      type: integer
-                    commentCount:
-                      type: integer
-                    categoryCount:
-                      type: integer
+                  $ref: '#/components/schemas/AdminUser'
         '401':
           $ref: '#/components/responses/error'
         '403':
@@ -566,12 +528,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                groupId:
-                  type: integer
-                readOnly:
-                  type: boolean
+              $ref: '#/components/schemas/AdminUserPatch'
       responses:
         '204':
           description: Updated.
@@ -615,11 +572,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                password:
-                  type: string
-                  minLength: 8
+              $ref: '#/components/schemas/AdminPassword'
       responses:
         '204':
           description: Password set.
@@ -641,16 +594,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    id:
-                      type: integer
-                    name:
-                      type: string
-                    userCount:
-                      type: integer
-                    recipeCount:
-                      type: integer
+                  $ref: '#/components/schemas/Group'
         '403':
           $ref: '#/components/responses/error'
     post:
@@ -659,10 +603,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                name:
-                  type: string
+              $ref: '#/components/schemas/GroupIn'
       responses:
         '201':
           description: Created.
@@ -719,8 +660,7 @@ paths:
                     itemCount:
                       type: integer
                     lastUpdated:
-                      type: integer
-                      nullable: true
+                      type: [integer, 'null']
                     subscribers:
                       type: array
                       items:
@@ -762,15 +702,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    id:
-                      type: string
-                    title:
-                      type: string
-                      nullable: true
-                    expiresIn:
-                      type: integer
+                  $ref: '#/components/schemas/UniqueRecipeLink'
         '403':
           $ref: '#/components/responses/error'
 
@@ -809,7 +741,7 @@ paths:
                 type: array
                 format: event-stream
                 items:
-                  $ref: '#/components/schemas/shoppingListItem'
+                  $ref: '#/components/schemas/ShoppingListItem'
     post:
       description: Add new shopping list items
       requestBody:
@@ -818,7 +750,7 @@ paths:
             schema:
               type: array
               items:
-                $ref: '#/components/schemas/shoppingListItem'
+                $ref: '#/components/schemas/ShoppingListItem'
       responses:
         '401':
           $ref: '#/components/responses/error'
@@ -834,7 +766,7 @@ paths:
             schema:
               type: array
               items:
-                $ref: '#/components/schemas/shoppingListItem'
+                $ref: '#/components/schemas/ShoppingListItem'
       responses:
         '401':
           $ref: '#/components/responses/error'
@@ -850,7 +782,7 @@ paths:
             schema:
               type: array
               items:
-                $ref: '#/components/schemas/shoppingListItem'
+                $ref: '#/components/schemas/ShoppingListItem'
       responses:
         '401':
           $ref: '#/components/responses/error'
@@ -877,7 +809,7 @@ paths:
                 type: array
                 format: event-stream
                 items:
-                  $ref: '#/components/schemas/shoppingListItem'
+                  $ref: '#/components/schemas/ShoppingListItem'
     post:
       description: Add new shopping list items
       requestBody:
@@ -886,7 +818,7 @@ paths:
             schema:
               type: array
               items:
-                $ref: '#/components/schemas/shoppingListItem'
+                $ref: '#/components/schemas/ShoppingListItem'
       responses:
         '401':
           $ref: '#/components/responses/error'
@@ -902,7 +834,7 @@ paths:
             schema:
               type: array
               items:
-                $ref: '#/components/schemas/shoppingListItem'
+                $ref: '#/components/schemas/ShoppingListItem'
       responses:
         '401':
           $ref: '#/components/responses/error'
@@ -918,7 +850,7 @@ paths:
             schema:
               type: array
               items:
-                $ref: '#/components/schemas/shoppingListItem'
+                $ref: '#/components/schemas/ShoppingListItem'
       responses:
         '401':
           $ref: '#/components/responses/error'
@@ -937,20 +869,154 @@ components:
       type: http
       scheme: basic
   schemas:
-    user:
+    AdminPassword:
+      properties:
+        password:
+          type: string
+      required:
+      - password
       type: object
+    AdminUser:
       properties:
         id:
           type: integer
         user:
           type: string
+        groupId:
+          type: integer
         readOnly:
           type: boolean
+        isAdmin:
+          type: boolean
+        createdAt:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        lastSeen:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        recipeCount:
+          type: integer
+        commentCount:
+          type: integer
+        categoryCount:
+          type: integer
       required:
-        - user
-        - readOnly
-    recipe:
+      - id
+      - user
+      - groupId
+      - readOnly
+      - isAdmin
+      - createdAt
+      - lastSeen
+      - recipeCount
+      - commentCount
+      - categoryCount
       type: object
+    AdminUserPatch:
+      properties:
+        groupId:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          default: null
+        readOnly:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          default: null
+      type: object
+    Category:
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        userId:
+          type: integer
+      required:
+      - id
+      - name
+      - userId
+      type: object
+    CategoryIn:
+      properties:
+        name:
+          type: string
+      required:
+      - name
+      type: object
+    Comment:
+      properties:
+        id:
+          type: integer
+        text:
+          type: string
+        userId:
+          type: integer
+        recipeId:
+          type: integer
+        date:
+          examples:
+          - Sun, 06 Dec 2026 15:13:07 -0000
+          type: string
+        editedDate:
+          anyOf:
+          - examples:
+            - Sun, 06 Dec 2026 15:13:07 -0000
+            type: string
+          - type: 'null'
+      required:
+      - id
+      - text
+      - userId
+      - recipeId
+      - date
+      - editedDate
+      type: object
+    CommentIn:
+      properties:
+        text:
+          type: string
+        recipeId:
+          type: integer
+      required:
+      - text
+      - recipeId
+      type: object
+    CommentUpdate:
+      properties:
+        text:
+          type: string
+      required:
+      - text
+      type: object
+    Group:
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        userCount:
+          type: integer
+        recipeCount:
+          type: integer
+      required:
+      - id
+      - name
+      - userCount
+      - recipeCount
+      type: object
+    GroupIn:
+      properties:
+        name:
+          type: string
+      required:
+      - name
+      type: object
+    JsonValue: {}
+    Recipe:
       properties:
         id:
           type: integer
@@ -963,75 +1029,130 @@ components:
         description:
           type: string
         images:
-          type: array
-          maxItems: 10
-          description: Image names; the first is the main image. Omit on update to keep them.
           items:
             type: string
+          type: array
         date:
+          examples:
+          - Sun, 06 Dec 2026 15:13:07 -0000
           type: string
-          format: date-time
         userId:
           type: integer
+        image:
+          description: Single main image for clients cached before multiple images.
+          readOnly: true
+          type: string
       required:
-        - title
-        - categoryId
-        - ingredients
-    comment:
+      - id
+      - title
+      - categoryId
+      - ingredients
+      - description
+      - images
+      - date
+      - userId
+      - image
       type: object
+    RecipeIn:
+      properties:
+        title:
+          type: string
+        categoryId:
+          type: integer
+        ingredients:
+          type: string
+        description:
+          type: string
+        images:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          default: null
+          description: Image names, the first is the main one. Absent on update (clients from
+            before multiple images) keeps the stored ones.
+      required:
+      - title
+      - categoryId
+      - ingredients
+      - description
+      type: object
+    ShoppingListItem:
+      additionalProperties: true
+      description: Stored as sent, so fields the api doesn't know survive.
       properties:
         id:
-          type: integer
+          type: string
         text:
-          type: string
-        userId:
-          type: integer
-        recipeId:
-          type: integer
-        date:
-          type: string
-          format: date-time
-        editedDate:
-          type: string
-          format: date-time
-          nullable: true
-      required:
-        - text
-        - userId
-        - recipeId
-    category:
-      type: object
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
-        userId:
-          type: integer
-      required:
-        - name
-        - userId
-    shoppingListItem:
-      type: object
-      properties:
-        id:
-          type: string
-        text:
-          type: string
+          $ref: '#/components/schemas/JsonValue'
         checked:
-          type: boolean
+          $ref: '#/components/schemas/JsonValue'
         position:
-          type: integer
-          minimum: 0
+          $ref: '#/components/schemas/JsonValue'
         addedTime:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/JsonValue'
       required:
-        - id
-        - text
-        - checked
-        - position
-        - addedTime
+      - id
+      - text
+      - checked
+      - position
+      - addedTime
+      type: object
+    UniqueRecipeLink:
+      properties:
+        id:
+          type: string
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+        expiresIn:
+          type: integer
+      required:
+      - id
+      - title
+      - expiresIn
+      type: object
+    User:
+      properties:
+        id:
+          type: integer
+        user:
+          type: string
+        readOnly:
+          type: boolean
+      required:
+      - id
+      - user
+      - readOnly
+      type: object
+    UserRegister:
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required:
+      - username
+      - password
+      type: object
+    Visit:
+      description: One app open, counted per os|layout|mode.
+      properties:
+        os:
+          default: other
+          description: One of ios, android, windows, macos, linux; anything else counts as other.
+          type: string
+        layout:
+          default: other
+          description: One of mobile, desktop; anything else counts as other.
+          type: string
+        mode:
+          default: other
+          description: One of pwa, browser; anything else counts as other.
+          type: string
+      type: object
   responses:
     error:
       description: An error occured
@@ -1041,6 +1162,4 @@ components:
             type: object
             properties:
               message:
-                type: string
-              error:
                 type: string

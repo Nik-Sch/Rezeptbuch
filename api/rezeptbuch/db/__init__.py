@@ -1,3 +1,3 @@
-from rezeptbuch.db.mysql import Database
+from rezeptbuch.db import admin, categories, comments, conn, recipes, users
 
-database = Database()
+__all__ = ["admin", "categories", "comments", "conn", "recipes", "users"]

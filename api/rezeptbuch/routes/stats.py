@@ -1,34 +1,19 @@
-from datetime import UTC, datetime
-from typing import Any, cast
+from flask import Blueprint, Response
 
-from flask import Blueprint, jsonify, make_response, request
-
-from rezeptbuch import auth
-from rezeptbuch.stores import clients
+from rezeptbuch import auth, validation
+from rezeptbuch.payloads import Visit
+from rezeptbuch.responses import empty
+from rezeptbuch.stores import stats
 
 bp = Blueprint("stats", __name__)
 
-STATS_FIELDS = {
-    "os": ("ios", "android", "windows", "macos", "linux"),
-    "layout": ("mobile", "desktop"),
-    "mode": ("pwa", "browser"),
-}
 
-
-@bp.route("/stats/visit", methods=["POST"])
-def addVisit():
+@bp.post("/stats/visit")
+def addVisit() -> Response:
+    # session only: every page load sends one, so it doesn't query MySQL
     if auth.sessionGet("userName") is None:
         return auth.unauthorized()
-    # sendBeacon posts text/plain, so parse regardless of content type
-    data = request.get_json(force=True, silent=True)
-    if not isinstance(data, dict):
-        return make_response(jsonify({"message": "expected a json object"}), 400)
-    data = cast(dict[str, Any], data)
-    values = [data.get(key) for key in STATS_FIELDS]
-    field = "|".join(
-        value if isinstance(value, str) and value in allowed else "other"
-        for value, allowed in zip(values, STATS_FIELDS.values(), strict=True)
-    )
-    month = datetime.now(UTC).strftime("%Y-%m")
-    clients.stats.hincrby(f"stats:{month}", field, 1)
-    return make_response("", 204)
+    # sendBeacon posts text/plain
+    visit = validation.body(Visit, force=True)
+    stats.countVisit(visit.field())
+    return empty(204)

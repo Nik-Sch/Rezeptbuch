@@ -1,45 +1,43 @@
-from datetime import UTC, datetime
 from uuid import uuid4
 
-from flask import Blueprint, jsonify, make_response, session
+from flask import Blueprint, Response, session
 
 from rezeptbuch import auth, db
-from rezeptbuch.stores import clients
+from rezeptbuch.responses import empty, respond
+from rezeptbuch.stores import clients, stats
 
 bp = Blueprint("login", __name__)
 
 
-@bp.route("/test-uptime", methods=["GET"])
+@bp.get("/test-uptime")
 @auth.basicAuth.login_required
-def test_uptime():
+def testUptime() -> Response:
     # login requires db connection, check if redis is also reachable
     clients.shoppingLists.ping()
-    return "", 200
+    return empty()
 
 
-@bp.route("/login", methods=["GET"])
+@bp.get("/login")
 @auth.basicAuth.login_required
-def login():
+def login() -> Response:
     session["userName"] = auth.basicAuth.username()
     session["id"] = str(uuid4())
-    return make_response(jsonify({"message": "Logged in"}), 200)
+    return respond({"message": "Logged in"})
 
 
-@bp.route("/logout", methods=["GET"])
-def logout():
+@bp.get("/logout")
+def logout() -> Response:
     session["userName"] = None
     session["id"] = None
-    return make_response(jsonify({}), 200)
+    return respond({})
 
 
-@bp.route("/status", methods=["GET"])
-def status():
-    userName = auth.sessionGet("userName")
-    if userName is None:
-        return auth.unauthorized()
-    flags = db.database.getUserFlags(userName)
-    if flags is None:
-        return auth.unauthorized()
-    # HyperLogLog: counts distinct monthly users without storing their names
-    clients.stats.pfadd(f"active:{datetime.now(UTC).strftime('%Y-%m')}", userName)
-    return make_response(jsonify({"username": userName, **flags}), 200)
+@bp.get("/status")
+@auth.loginRequired
+def status() -> Response:
+    user = auth.user()
+    db.users.touchLastSeen(user.id)
+    stats.markActive(user.user)
+    return respond(
+        {"username": user.user, "write": not user.readOnly, "admin": user.isAdmin}
+    )

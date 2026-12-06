@@ -1,51 +1,74 @@
+import hashlib
+import io
 import os
-import re
 from collections.abc import Iterable
+from typing import IO
 
 from PIL import Image
 
 from rezeptbuch import db
-from rezeptbuch.config import MAX_RECIPE_IMAGES
-from rezeptbuch.stores import clients
+from rezeptbuch.log import getLogger
+from rezeptbuch.models import CurrentUser
+from rezeptbuch.payloads import isValidImageName
+from rezeptbuch.stores import security
+
+logger = getLogger("recipes.images")
 
 IMAGE_FOLDER = "../images/"
-IMAGE_NAME_RE = re.compile(r"[0-9A-Za-z_-]+\.jpe?g", re.IGNORECASE)
-# redis hash with per-field expiry (HEXPIRE, redis >= 7.4)
-IMAGE_UPLOADERS_HASH = "imageUploaders"
 
 # guard against decompression-bomb images (PIL raises DecompressionBombError above)
 Image.MAX_IMAGE_PIXELS = 64_000_000
 
 
-def isValidImageName(name: str) -> bool:
-    return IMAGE_NAME_RE.fullmatch(name) is not None
+def _saveJpeg(image: Image.Image, target: str | IO[bytes]):
+    try:
+        image.save(target, format="JPEG", exif=image.getexif())
+    except (ValueError, OSError) as e:
+        logger.error(e)
+        image.save(target, format="JPEG")
 
 
-def parseImages(images: list[str]) -> list[str] | None:
-    """Deduplicated image names (first = main), None if invalid."""
-    unique = list(dict.fromkeys(images))
-    if len(unique) > MAX_RECIPE_IMAGES or not all(map(isValidImageName, unique)):
-        return None
-    return unique
+def saveUpload(stream: IO[bytes], user: CurrentUser) -> str:
+    """Stores the upload as jpg named by its content hash; raises if it's no image."""
+    digest = hashlib.sha256()
+    while chunk := stream.read(65536):
+        digest.update(chunk)
+    stream.seek(0)
+    name = digest.hexdigest() + ".jpg"
+    _saveJpeg(Image.open(stream).convert("RGB"), IMAGE_FOLDER + name)
+    security.setImageUploader(name, user.user)
+    return name
 
 
-def isUnusedImage(userName: str, name: str) -> bool:
+def thumbnail(name: str, width: int, height: int) -> io.BytesIO:
+    image = Image.open(IMAGE_FOLDER + name)
+    image.thumbnail((width, height))
+    output = io.BytesIO()
+    _saveJpeg(image, output)
+    output.seek(0)
+    return output
+
+
+def exists(name: str) -> bool:
+    return isValidImageName(name) and os.path.exists(IMAGE_FOLDER + name)
+
+
+def isUnused(user: CurrentUser, name: str) -> bool:
     """No recipe references the image, and no one else uploaded it recently."""
     # names are content hashes, so several recipes and uploads may share one file
-    ownRefs, otherRefs = db.database.getImageReferences(userName, name)
-    uploader = clients.security.hget(IMAGE_UPLOADERS_HASH, name)
-    return ownRefs == 0 and otherRefs == 0 and uploader in (None, userName)
+    own, other = db.recipes.imageReferences(user, name)
+    return own == 0 and other == 0 and security.imageUploader(name) in (None, user.user)
 
 
-def deleteImageFile(name: str):
+def delete(name: str):
     try:
         os.remove(IMAGE_FOLDER + name)
     except FileNotFoundError:
         pass
-    clients.security.hdel(IMAGE_UPLOADERS_HASH, name)
+    security.forgetImage(name)
 
 
-def deleteUnusedImages(userName: str, names: Iterable[str]):
+def deleteUnused(user: CurrentUser, names: Iterable[str]):
     for name in names:
-        if isValidImageName(name) and isUnusedImage(userName, name):
-            deleteImageFile(name)
+        if isValidImageName(name) and isUnused(user, name):
+            delete(name)

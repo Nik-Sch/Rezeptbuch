@@ -7,8 +7,11 @@ from flask_session import Session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import migrations
-from rezeptbuch import db, errors, restful, routes
+from rezeptbuch import db, errors, routes
 from rezeptbuch.stores import clients
+
+for name in ("FLASK_KEY", "EXPRESS_SECRET", "PUSH_PUBLIC_KEY", "PUSH_PRIVATE_KEY"):
+    assert name in os.environ, f"Missing env variable {name}"
 
 app = Flask(__name__)
 # client -> swag -> proxy (nginx) -> api: both append to X-Forwarded-For
@@ -27,12 +30,12 @@ app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
 errors.init(app)
 for blueprint in routes.blueprints:
     app.register_blueprint(blueprint)
-restful.api.init_app(app)
+db.conn.init(app)
 Compress(app)
 Session(app)
 
 if os.environ.get("RUN_MIGRATIONS", "1") == "1":
-    migrations.run(db.database.connect()[0])
+    migrations.run(db.conn.connect())
 
 if __name__ == "__main__":
     app.run(debug=True, port=80, host="0.0.0.0")

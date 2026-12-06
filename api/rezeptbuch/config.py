@@ -1,10 +1,3 @@
-import os
-
-assert "FLASK_KEY" in os.environ, "Missing env variable FLASK_KEY"
-assert "EXPRESS_SECRET" in os.environ, "Missing env variable EXPRESS_SECRET"
-assert "PUSH_PUBLIC_KEY" in os.environ, "Missing env variable PUSH_PUBLIC_KEY"
-assert "PUSH_PRIVATE_KEY" in os.environ, "Missing env variable PUSH_PRIVATE_KEY"
-
 MAX_USERNAME_BYTES = 255  # user.user is varchar(255)
 MAX_SHOPPING_LIST_ITEMS = 1000
 MAX_SHOPPING_LIST_ITEM_BYTES = 4096

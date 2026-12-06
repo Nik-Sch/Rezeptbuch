@@ -2,38 +2,12 @@ import json
 from unittest.mock import MagicMock
 
 import pytest
-from flask.sessions import SecureCookieSessionInterface
-
-import app
-from rezeptbuch import auth
-from rezeptbuch.stores import clients
 
 
 @pytest.fixture
-def client():
-    return app.app.test_client()
-
-
-@pytest.fixture
-def stats(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    fake = MagicMock()
-    monkeypatch.setattr(clients, "stats", fake)
-    login_as(monkeypatch, "alice")
-    return fake
-
-
-def login_as(monkeypatch: pytest.MonkeyPatch, user: str | None):
-    monkeypatch.setattr(
-        auth,
-        "sessionGet",
-        lambda key, default=None: user if key == "userName" else default,
-    )
-
-
-def logout(monkeypatch: pytest.MonkeyPatch):
-    login_as(monkeypatch, None)
-    # unauthorized() writes the session; keep it out of redis
-    monkeypatch.setattr(app.app, "session_interface", SecureCookieSessionInterface())
+def stats(login, redisMock) -> MagicMock:
+    login("alice")
+    return redisMock.stats
 
 
 def visit(client, payload: object):
@@ -57,8 +31,8 @@ def test_visit_maps_unknown_values_to_other(client, stats):
     assert stats.hincrby.call_args.args[1] == "other|other|other"
 
 
-def test_visit_requires_login(client, stats, monkeypatch):
-    logout(monkeypatch)
+def test_visit_requires_login(client, stats, login):
+    login(None)
     res = visit(client, {"os": "ios", "layout": "mobile", "mode": "pwa"})
     assert res.status_code == 401
     stats.hincrby.assert_not_called()
@@ -69,3 +43,15 @@ def test_visit_rejects_non_object(client, stats, body):
     res = client.post("/stats/visit", data=body, content_type="text/plain")
     assert res.status_code == 400
     stats.hincrby.assert_not_called()
+
+
+def test_visit_needs_no_db(client, stats, db):
+    # sent on every page load, so it must not query MySQL
+    db.users.byName.side_effect = AssertionError("queried")
+    assert visit(client, {"os": "ios"}).status_code == 204
+    assert stats.hincrby.call_args.args[1] == "ios|other|other"
+
+
+def test_visit_non_object_message(client, stats):
+    res = client.post("/stats/visit", data="[1]", content_type="text/plain")
+    assert res.get_json() == {"message": "expected a json object"}
