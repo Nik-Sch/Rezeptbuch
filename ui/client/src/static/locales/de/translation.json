@@ -169,5 +169,14 @@
   "adminListDeleted": "Die Liste wurde gelöscht.",
   "adminSharedRecipes": "Geteilte Rezepte",
   "adminTitle": "Titel",
-  "adminExpires": "Läuft ab"
+  "adminExpires": "Läuft ab",
+  "adminDeleted": "{{name}} wurde gelöscht.",
+  "adminConfirmDelete": "{{name}} löschen?",
+  "adminCannotDeleteAdmin": "Admins können nicht gelöscht werden.",
+  "adminUserOwnsContent": "Besitzt {{recipes}} Rezepte, {{comments}} Kommentare und {{categories}} Kategorien.",
+  "adminCannotDeletePending": "Neue Nutzer landen in dieser Gruppe.",
+  "adminGroupHasUsers": "Die Gruppe hat noch Nutzer.",
+  "adminListName": "Name",
+  "adminExtendLink": "Auf 30 Tage verlängern",
+  "adminLinkExtended": "Der Link wurde verlängert."
 }

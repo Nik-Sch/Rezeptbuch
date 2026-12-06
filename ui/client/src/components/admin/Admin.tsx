@@ -13,6 +13,7 @@ import {
   Tab,
   Tabs,
   Tag,
+  Tooltip,
 } from '@blueprintjs/core';
 import dayjs from 'dayjs';
 import 'dayjs/locale/de';
@@ -43,6 +44,7 @@ dayjs.extend(relativeTime);
 
 // new users register into this group until they are assigned one
 const PENDING_GROUP = 0;
+const EXPIRY_WARNING_SECONDS = 3 * 24 * 60 * 60;
 
 const STATS_COLUMNS: { index: number; value: string; label: string }[] = [
   { index: 0, value: 'ios', label: 'iOS' },
@@ -77,6 +79,22 @@ function showResult(ok: boolean, message: string) {
   AppToasterTop.show({ message, intent: ok ? 'success' : 'danger' });
 }
 
+function DeleteButton(props: { blockedReason?: string; onClick: () => void }) {
+  const [t] = useTranslation();
+  // a disabled button gets no hover events, so the span carries the reason
+  return (
+    <span title={props.blockedReason ?? t('delete')}>
+      <Button
+        variant="minimal"
+        icon="trash"
+        intent="danger"
+        disabled={props.blockedReason !== undefined}
+        onClick={props.onClick}
+      />
+    </span>
+  );
+}
+
 function Users() {
   const [t] = useTranslation();
   const [users, reloadUsers] = useAdminData<IAdminUser[]>('users');
@@ -84,6 +102,7 @@ function Users() {
   const [newGroup, setNewGroup] = useState('');
   const [passwordUser, setPasswordUser] = useState<IAdminUser>();
   const [password, setPassword] = useState('');
+  const [toDelete, setToDelete] = useState<{ path: string; name: string }>();
 
   const reload = () => {
     reloadUsers();
@@ -99,6 +118,13 @@ function Users() {
     showResult(ok, ok ? t('adminGroupCreated') : t('adminError'));
     if (ok) setNewGroup('');
     reloadGroups();
+  };
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    const ok = await adminSend('DELETE', toDelete.path);
+    showResult(ok, ok ? t('adminDeleted', { name: toDelete.name }) : t('adminError'));
+    setToDelete(undefined);
+    reload();
   };
   const savePassword = async () => {
     if (!passwordUser) return;
@@ -161,6 +187,20 @@ function Users() {
                     title={t('adminSetPassword')}
                     onClick={() => setPasswordUser(user)}
                   />
+                  <DeleteButton
+                    blockedReason={
+                      user.isAdmin
+                        ? t('adminCannotDeleteAdmin')
+                        : user.recipeCount + user.commentCount + user.categoryCount > 0
+                          ? t('adminUserOwnsContent', {
+                              recipes: user.recipeCount,
+                              comments: user.commentCount,
+                              categories: user.categoryCount,
+                            })
+                          : undefined
+                    }
+                    onClick={() => setToDelete({ path: `users/${user.id}`, name: user.user })}
+                  />
                 </td>
               </tr>
             ))}
@@ -176,6 +216,7 @@ function Users() {
               <th>{t('adminGroup')}</th>
               <th>{t('adminUsers')}</th>
               <th>{t('recipes')}</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -185,6 +226,18 @@ function Users() {
                 <td>{group.name}</td>
                 <td>{group.userCount}</td>
                 <td>{group.recipeCount}</td>
+                <td>
+                  <DeleteButton
+                    blockedReason={
+                      group.id === PENDING_GROUP
+                        ? t('adminCannotDeletePending')
+                        : group.userCount > 0
+                          ? t('adminGroupHasUsers')
+                          : undefined
+                    }
+                    onClick={() => setToDelete({ path: `groups/${group.id}`, name: group.name })}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -234,6 +287,17 @@ function Users() {
           />
         </form>
       </Dialog>
+      <Alert
+        isOpen={toDelete !== undefined}
+        intent="danger"
+        icon="trash"
+        confirmButtonText={t('delete')}
+        cancelButtonText={t('cancel')}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setToDelete(undefined)}
+      >
+        {t('adminConfirmDelete', { name: toDelete?.name ?? '' })}
+      </Alert>
     </>
   );
 }
@@ -303,6 +367,7 @@ function ShoppingLists() {
         <thead>
           <tr>
             <th>ID</th>
+            <th>{t('adminListName')}</th>
             <th>{t('adminSubscribers')}</th>
             <th>{t('adminItems')}</th>
             <th>{t('adminLastUpdated')}</th>
@@ -319,24 +384,20 @@ function ShoppingLists() {
                   {list.id.slice(0, 8)}
                 </Link>
               </td>
+              <td>{list.subscribers[0]?.name}</td>
               <td>
                 {list.subscribers.length === 0 ? (
                   <Tag intent="warning" minimal>
                     {t('adminOrphaned')}
                   </Tag>
                 ) : (
-                  list.subscribers.map((s) => `${s.user} (${s.name})`).join(', ')
+                  list.subscribers.map((s) => s.user).join(', ')
                 )}
               </td>
               <td>{list.itemCount}</td>
               <td>{formatTime(list.lastUpdated)}</td>
               <td>
-                <Button
-                  variant="minimal"
-                  icon="trash"
-                  intent="danger"
-                  onClick={() => setToDelete(list.id)}
-                />
+                <DeleteButton onClick={() => setToDelete(list.id)} />
               </td>
             </tr>
           ))}
@@ -359,7 +420,13 @@ function ShoppingLists() {
 
 function UniqueRecipes() {
   const [t] = useTranslation();
-  const [recipes] = useAdminData<IAdminUniqueRecipe[]>('uniqueRecipes');
+  const [recipes, reload] = useAdminData<IAdminUniqueRecipe[]>('uniqueRecipes');
+
+  const extend = async (id: string) => {
+    const ok = await adminSend('POST', `uniqueRecipes/${id}/extend`);
+    showResult(ok, ok ? t('adminLinkExtended') : t('adminError'));
+    reload();
+  };
 
   return (
     <div className="admin-table">
@@ -368,17 +435,38 @@ function UniqueRecipes() {
           <tr>
             <th>{t('adminTitle')}</th>
             <th>{t('adminExpires')}</th>
+            <th />
           </tr>
         </thead>
         <tbody>
-          {recipes?.map((recipe) => (
-            <tr key={recipe.id}>
-              <td>
-                <Link to={`/uniqueRecipes/${recipe.id}`}>{recipe.title ?? recipe.id}</Link>
-              </td>
-              <td>{dayjs().add(recipe.expiresIn, 'second').locale(i18n.language).fromNow()}</td>
-            </tr>
-          ))}
+          {recipes?.map((recipe) => {
+            const expiry = dayjs().add(recipe.expiresIn, 'second').locale(i18n.language);
+            return (
+              <tr key={recipe.id}>
+                <td>
+                  <Link to={`/uniqueRecipes/${recipe.id}`}>{recipe.title ?? recipe.id}</Link>
+                </td>
+                <td>
+                  <Tooltip content={expiry.format('L LT')} placement="top">
+                    <Tag
+                      minimal
+                      intent={recipe.expiresIn < EXPIRY_WARNING_SECONDS ? 'warning' : 'none'}
+                    >
+                      {expiry.fromNow()}
+                    </Tag>
+                  </Tooltip>
+                </td>
+                <td>
+                  <Button
+                    variant="minimal"
+                    icon="time"
+                    title={t('adminExtendLink')}
+                    onClick={() => void extend(recipe.id)}
+                  />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </HTMLTable>
     </div>

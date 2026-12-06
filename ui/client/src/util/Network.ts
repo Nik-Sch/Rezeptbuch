@@ -674,6 +674,8 @@ export interface IAdminUser {
   createdAt: number | null;
   lastSeen: number | null;
   recipeCount: number;
+  commentCount: number;
+  categoryCount: number;
 }
 
 export interface IAdminGroup {

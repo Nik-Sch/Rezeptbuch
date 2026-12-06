@@ -171,5 +171,14 @@
   "adminListDeleted": "The list has been deleted.",
   "adminSharedRecipes": "Shared recipes",
   "adminTitle": "Title",
-  "adminExpires": "Expires"
+  "adminExpires": "Expires",
+  "adminDeleted": "{{name}} has been deleted.",
+  "adminConfirmDelete": "Delete {{name}}?",
+  "adminCannotDeleteAdmin": "Admins cannot be deleted.",
+  "adminUserOwnsContent": "Owns {{recipes}} recipes, {{comments}} comments and {{categories}} categories.",
+  "adminCannotDeletePending": "New users join this group.",
+  "adminGroupHasUsers": "The group still has users.",
+  "adminListName": "Name",
+  "adminExtendLink": "Extend to 30 days",
+  "adminLinkExtended": "The link has been extended."
 }

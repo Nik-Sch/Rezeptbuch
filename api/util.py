@@ -464,7 +464,11 @@ class Database:
                 "`user`.`isAdmin`, UNIX_TIMESTAMP(`user`.`createdAt`) AS createdAt, "
                 "UNIX_TIMESTAMP(`user`.`lastSeen`) AS lastSeen, "
                 "(SELECT COUNT(*) FROM `recipe` WHERE `recipe`.`userId` = `user`.`id`) "
-                "AS recipeCount FROM `user` ORDER BY `user`.`id`;"
+                "AS recipeCount, "
+                "(SELECT COUNT(*) FROM `comment` WHERE `comment`.`userId` = `user`.`id`) "
+                "AS commentCount, "
+                "(SELECT COUNT(*) FROM `category` WHERE `category`.`userId` = `user`.`id`) "
+                "AS categoryCount FROM `user` ORDER BY `user`.`id`;"
             )
             return [
                 {
@@ -476,6 +480,8 @@ class Database:
                     "createdAt": _toInt(res["createdAt"]),
                     "lastSeen": _toInt(res["lastSeen"]),
                     "recipeCount": res["recipeCount"],
+                    "commentCount": res["commentCount"],
+                    "categoryCount": res["categoryCount"],
                 }
                 for res in cur.fetchall()
             ]
@@ -533,6 +539,29 @@ class Database:
                 "FROM `group` ORDER BY `group`.`id`;"
             )
             return list(cur.fetchall())
+        finally:
+            conn.close()
+
+    def adminGetUser(self, userId: int) -> dict | None:
+        """The user's name and how many rows reference them."""
+        users = [u for u in self.adminListUsers() if u["id"] == userId]
+        return users[0] if users else None
+
+    def adminDeleteUser(self, userId: int):
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("DELETE FROM `user` WHERE `id` = %s;", [userId])
+            conn.commit()
+        finally:
+            conn.close()
+
+    def adminDeleteGroup(self, groupId: int):
+        conn, _, _ = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("DELETE FROM `group` WHERE `id` = %s;", [groupId])
+            conn.commit()
         finally:
             conn.close()
 

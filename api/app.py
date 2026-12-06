@@ -476,6 +476,9 @@ def addSubscription():
     )
 
 
+UNIQUE_RECIPE_TTL_SECONDS = 60 * 60 * 24 * 30
+
+
 @app.route("/uniqueRecipes/<string:uuid>", methods=["GET"])
 def getUniqueRecipe(uuid: str):
     if not redisUniqueRecipeDB.exists(uuid):
@@ -491,7 +494,7 @@ def addUniqueRecipe():
     requestData = request.json
     uuid = str(uuid4())
     redisUniqueRecipeDB.set(uuid, json.dumps(requestData))
-    redisUniqueRecipeDB.expire(uuid, 60 * 60 * 24 * 30)  # 30 days valid
+    redisUniqueRecipeDB.expire(uuid, UNIQUE_RECIPE_TTL_SECONDS)
     return make_response(jsonify({"createdId": uuid}), 200)
 
 
@@ -519,6 +522,10 @@ def addVisit():
     month = datetime.now(UTC).strftime("%Y-%m")
     redisStatsDB.hincrby(f"stats:{month}", field, 1)
     return make_response("", 204)
+
+
+# new users register into this group (util.addUser)
+PENDING_GROUP_ID = 0
 
 
 def requireAdmin() -> Response | None:
@@ -615,6 +622,59 @@ def adminGroups():
     return make_response(jsonify({"id": db.adminAddGroup(name.strip())}), 201)
 
 
+@app.route("/admin/groups/<int:groupId>", methods=["DELETE"])
+def adminDeleteGroup(groupId: int):
+    if (denied := requireAdmin()) is not None:
+        return denied
+    if groupId == PENDING_GROUP_ID:
+        return make_response(jsonify({"message": "new users join this group"}), 400)
+    group = next((g for g in db.adminListGroups() if g["id"] == groupId), None)
+    if group is None:
+        return make_response(jsonify({"message": "unknown group"}), 404)
+    if group["userCount"] > 0:
+        return make_response(jsonify({"message": "the group still has users"}), 409)
+    db.adminDeleteGroup(groupId)
+    return make_response("", 204)
+
+
+@app.route("/admin/users/<int:userId>", methods=["DELETE"])
+def adminDeleteUser(userId: int):
+    if (denied := requireAdmin()) is not None:
+        return denied
+    user = db.adminGetUser(userId)
+    if user is None:
+        return make_response(jsonify({"message": "unknown user"}), 404)
+    if user["isAdmin"]:
+        return make_response(jsonify({"message": "admins cannot be deleted"}), 400)
+    # recipes, comments and categories reference the user (categories are shared
+    # by the group), so only users without any of them can go
+    if user["recipeCount"] + user["commentCount"] + user["categoryCount"] > 0:
+        return make_response(jsonify({"message": "the user still owns content"}), 409)
+    db.adminDeleteUser(userId)
+    deleteUserRedisData(user["user"])
+    return make_response("", 204)
+
+
+def deleteUserRedisData(userName: str):
+    """Sessions (so a re-registered name can't inherit them), lists and pushes."""
+    sessions = cast(redis.Redis, app.config["SESSION_REDIS"])
+    serializer = app.session_interface.serializer  # type: ignore[attr-defined]
+    for key in cast(Iterable[bytes], sessions.scan_iter("session:*")):
+        raw = sessions.get(key)
+        try:
+            data = serializer.decode(raw) if raw is not None else {}
+        except Exception:
+            continue
+        if data.get("userName") == userName:
+            sessions.delete(key)
+    redisShoppingListDB.delete(f"lists:{userName}", userName)
+    redisStatsDB.zrem(LIST_UPDATED_KEY, userName)
+    for key in cast(Iterable[bytes], redisNotificationsDB.scan_iter()):
+        raw = redisNotificationsDB.get(key)
+        if raw is not None and json.loads(cast(bytes, raw)).get("userName") == userName:
+            redisNotificationsDB.delete(key)
+
+
 def sharedListSubscribers() -> dict[str, list[dict[str, str]]]:
     """Shared list id -> [{user, name}] of everyone subscribed to it."""
     subscribers: dict[str, list[dict[str, str]]] = {}
@@ -688,6 +748,16 @@ def adminUniqueRecipes():
         )
     recipes.sort(key=lambda r: r["expiresIn"], reverse=True)
     return make_response(jsonify(recipes), 200)
+
+
+@app.route("/admin/uniqueRecipes/<string:uuid>/extend", methods=["POST"])
+def adminExtendUniqueRecipe(uuid: str):
+    """Resets the link's expiry to the full lifetime of a new link."""
+    if (denied := requireAdmin()) is not None:
+        return denied
+    if not redisUniqueRecipeDB.expire(uuid, UNIQUE_RECIPE_TTL_SECONDS):
+        return make_response(jsonify({"message": "unknown link"}), 404)
+    return make_response(jsonify({"expiresIn": UNIQUE_RECIPE_TTL_SECONDS}), 200)
 
 
 class UserListAPI(Resource):

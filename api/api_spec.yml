@@ -544,6 +544,10 @@ paths:
                       nullable: true
                     recipeCount:
                       type: integer
+                    commentCount:
+                      type: integer
+                    categoryCount:
+                      type: integer
         '401':
           $ref: '#/components/responses/error'
         '403':
@@ -577,6 +581,26 @@ paths:
           $ref: '#/components/responses/error'
         '404':
           $ref: '#/components/responses/error'
+    delete:
+      summary: Delete a user without recipes, comments or categories (admin only)
+      description: Also removes their sessions, shopping lists and push subscriptions.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: Admins cannot be deleted.
+        '403':
+          $ref: '#/components/responses/error'
+        '404':
+          $ref: '#/components/responses/error'
+        '409':
+          description: The user still owns content.
 
   /admin/users/{userId}/password:
     put:
@@ -654,6 +678,27 @@ paths:
         '403':
           $ref: '#/components/responses/error'
 
+  /admin/groups/{groupId}:
+    delete:
+      summary: Delete an empty group (admin only)
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: Group 0 takes new users and cannot be deleted.
+        '403':
+          $ref: '#/components/responses/error'
+        '404':
+          $ref: '#/components/responses/error'
+        '409':
+          description: The group still has users.
+
   /admin/shoppingLists:
     get:
       summary: Shared shopping lists and their subscribers (admin only)
@@ -727,6 +772,30 @@ paths:
                     expiresIn:
                       type: integer
         '403':
+          $ref: '#/components/responses/error'
+
+  /admin/uniqueRecipes/{id}/extend:
+    post:
+      summary: Reset a unique recipe link's expiry to 30 days (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Extended.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  expiresIn:
+                    type: integer
+        '403':
+          $ref: '#/components/responses/error'
+        '404':
           $ref: '#/components/responses/error'
 
   /shoppingList:

@@ -193,3 +193,88 @@ def test_shopping_lists_skip_malformed_ids(client, db, stats, lists):
     stats.zscore.return_value = None
     res = client.get("/admin/shoppingLists")
     assert [entry["id"] for entry in res.get_json()] == [LIST_ID]
+
+
+def user_row(name: str, **counts: int) -> dict:
+    return {
+        "id": 5,
+        "user": name,
+        "isAdmin": False,
+        "recipeCount": 0,
+        "commentCount": 0,
+        "categoryCount": 0,
+        **counts,
+    }
+
+
+@pytest.fixture
+def cleanup(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    fake = MagicMock()
+    monkeypatch.setattr(app, "deleteUserRedisData", fake)
+    return fake
+
+
+def test_delete_user(client, db, cleanup):
+    db.adminGetUser.return_value = user_row("spam")
+    assert client.delete("/admin/users/5").status_code == 204
+    db.adminDeleteUser.assert_called_once_with(5)
+    cleanup.assert_called_once_with("spam")
+
+
+@pytest.mark.parametrize("counts", [{"recipeCount": 1}, {"categoryCount": 2}])
+def test_delete_user_with_content_conflicts(client, db, cleanup, counts):
+    db.adminGetUser.return_value = user_row("bob", **counts)
+    assert client.delete("/admin/users/5").status_code == 409
+    db.adminDeleteUser.assert_not_called()
+
+
+def test_delete_admin_refused(client, db, cleanup):
+    db.adminGetUser.return_value = {**user_row("admin"), "isAdmin": True}
+    assert client.delete("/admin/users/5").status_code == 400
+    db.adminDeleteUser.assert_not_called()
+
+
+def test_delete_user_redis_data(monkeypatch, stats, lists):
+    sessions = MagicMock()
+    sessions.scan_iter.return_value = [b"session:a", b"session:b"]
+    encode = app.app.session_interface.serializer.encode  # type: ignore[attr-defined]
+    stored = {
+        b"session:a": encode({"userName": "spam"}),
+        b"session:b": encode({"userName": "bob"}),
+    }
+    sessions.get.side_effect = stored.get
+    monkeypatch.setitem(app.app.config, "SESSION_REDIS", sessions)
+    notifications = MagicMock()
+    notifications.scan_iter.return_value = [b"n1"]
+    notifications.get.return_value = json.dumps({"userName": "spam"}).encode()
+    monkeypatch.setattr(app, "redisNotificationsDB", notifications)
+
+    app.deleteUserRedisData("spam")
+
+    sessions.delete.assert_called_once_with(b"session:a")
+    lists.delete.assert_called_once_with("lists:spam", "spam")
+    notifications.delete.assert_called_once_with(b"n1")
+
+
+def test_delete_group(client, db):
+    db.adminListGroups.return_value = [
+        {"id": 2, "userCount": 1},
+        {"id": 3, "userCount": 0},
+    ]
+    assert client.delete("/admin/groups/0").status_code == 400
+    assert client.delete("/admin/groups/2").status_code == 409
+    assert client.delete("/admin/groups/9").status_code == 404
+    db.adminDeleteGroup.assert_not_called()
+    assert client.delete("/admin/groups/3").status_code == 204
+    db.adminDeleteGroup.assert_called_once_with(3)
+
+
+def test_extend_unique_recipe(client, db, monkeypatch):
+    recipes = MagicMock()
+    monkeypatch.setattr(app, "redisUniqueRecipeDB", recipes)
+    recipes.expire.return_value = False
+    assert client.post("/admin/uniqueRecipes/x/extend").status_code == 404
+    recipes.expire.return_value = True
+    res = client.post("/admin/uniqueRecipes/x/extend")
+    assert res.get_json() == {"expiresIn": app.UNIQUE_RECIPE_TTL_SECONDS}
+    recipes.expire.assert_called_with("x", app.UNIQUE_RECIPE_TTL_SECONDS)
