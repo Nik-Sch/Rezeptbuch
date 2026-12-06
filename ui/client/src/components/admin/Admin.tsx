@@ -95,10 +95,15 @@ function DeleteButton(props: { blockedReason?: string; onClick: () => void }) {
   );
 }
 
-function Users() {
+interface IUsersProps {
+  users?: IAdminUser[];
+  groups?: IAdminGroup[];
+  reloadUsers: () => void;
+  reloadGroups: () => void;
+}
+
+function Users({ users, groups, reloadUsers, reloadGroups }: IUsersProps) {
   const [t] = useTranslation();
-  const [users, reloadUsers] = useAdminData<IAdminUser[]>('users');
-  const [groups, reloadGroups] = useAdminData<IAdminGroup[]>('groups');
   const [newGroup, setNewGroup] = useState('');
   const [passwordUser, setPasswordUser] = useState<IAdminUser>();
   const [password, setPassword] = useState('');
@@ -476,8 +481,9 @@ function UniqueRecipes() {
 export default function Admin(props: IDarkThemeProps) {
   const [t] = useTranslation();
   const mobile = useMobile();
-  // the users request doubles as the access check; the api enforces it
-  const [, , denied] = useAdminData<IAdminUser[]>('users');
+  // loaded here so the users request doubles as the access check (the api enforces it)
+  const [users, reloadUsers, denied] = useAdminData<IAdminUser[]>('users');
+  const [groups, reloadGroups] = useAdminData<IAdminGroup[]>('groups');
 
   const navigationLinks: INavigationLink[] = [
     { to: '/', icon: 'git-repo', text: t('recipes') },
@@ -496,7 +502,18 @@ export default function Admin(props: IDarkThemeProps) {
             <p className={Classes.TEXT_MUTED}>{t('adminNoAccess')}</p>
           ) : (
             <Tabs id="admin-tabs" renderActiveTabPanelOnly size={mobile ? 'medium' : 'large'}>
-              <Tab id="users" title={t('adminUsers')} panel={<Users />} />
+              <Tab
+                id="users"
+                title={t('adminUsers')}
+                panel={
+                  <Users
+                    users={users}
+                    groups={groups}
+                    reloadUsers={reloadUsers}
+                    reloadGroups={reloadGroups}
+                  />
+                }
+              />
               <Tab id="stats" title={t('adminStats')} panel={<Stats />} />
               <Tab id="lists" title={t('shoppingList')} panel={<ShoppingLists />} />
               <Tab id="links" title={t('adminSharedRecipes')} panel={<UniqueRecipes />} />
