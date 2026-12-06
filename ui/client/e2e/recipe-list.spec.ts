@@ -20,6 +20,33 @@ test.describe('recipe list', () => {
     await expect(page.getByText('E2E Chocolate Cake')).toHaveCount(0);
   });
 
+  for (const [query, expected, absent] of [
+    ['soup tomato', 'E2E Tomato Soup', 'E2E Chocolate Cake'], // terms in any order
+    ['tomatto', 'E2E Tomato Soup', 'E2E Chocolate Cake'], // one typo
+    ['colate', 'E2E Chocolate Cake', 'E2E Tomato Soup'], // inside a word
+    ['garlic', 'E2E Tomato Soup', 'E2E Chocolate Cake'], // ingredient
+  ]) {
+    test(`search '${query}' finds ${expected}`, async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByText(absent)).toBeVisible();
+
+      await page.locator('.search-recipe input').fill(query);
+
+      await expect(page.getByText(expected)).toBeVisible();
+      await expect(page.getByText(absent)).toHaveCount(0);
+    });
+  }
+
+  test('search ignores ingredients when toggled off', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('E2E Tomato Soup')).toBeVisible();
+
+    await page.locator('.search-recipe button').click();
+    await page.locator('.search-recipe input').fill('garlic');
+
+    await expect(page.getByText('E2E Tomato Soup')).toHaveCount(0);
+  });
+
   test('visual: recipe list', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
