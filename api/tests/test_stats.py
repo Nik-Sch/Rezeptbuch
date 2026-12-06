@@ -5,6 +5,8 @@ import pytest
 from flask.sessions import SecureCookieSessionInterface
 
 import app
+from rezeptbuch import auth
+from rezeptbuch.stores import clients
 
 
 @pytest.fixture
@@ -15,14 +17,14 @@ def client():
 @pytest.fixture
 def stats(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake = MagicMock()
-    monkeypatch.setattr(app, "redisStatsDB", fake)
+    monkeypatch.setattr(clients, "stats", fake)
     login_as(monkeypatch, "alice")
     return fake
 
 
 def login_as(monkeypatch: pytest.MonkeyPatch, user: str | None):
     monkeypatch.setattr(
-        app,
+        auth,
         "sessionGet",
         lambda key, default=None: user if key == "userName" else default,
     )

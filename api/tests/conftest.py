@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 
 import pymysql
 
-# app.py connects to MySQL at import time (module-level `db = Database()`) and
+# importing app connects to MySQL (module-level `db.database = Database()`) and
 # reads these env vars, so both must be satisfied before importing app.
 os.environ.setdefault("FLASK_KEY", "test-key")
 os.environ.setdefault("EXPRESS_SECRET", "test-secret")
