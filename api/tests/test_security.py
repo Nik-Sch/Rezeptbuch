@@ -6,7 +6,11 @@ import pytest
 from passlib.hash import pbkdf2_sha256  # pyright: ignore[reportAttributeAccessIssue]
 
 import app
-import util
+from rezeptbuch import auth, config, images
+from rezeptbuch import db as dbPackage
+from rezeptbuch.db import mysql
+from rezeptbuch.routes import push
+from rezeptbuch.stores import clients
 
 SHARED_LIST = "/shoppingLists/123e4567-e89b-12d3-a456-426614174000"
 IMAGE = "a" * 64 + ".jpg"
@@ -21,7 +25,7 @@ def client():
 def db(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake = MagicMock()
     fake.hasWriteAccess.return_value = True
-    monkeypatch.setattr(app, "db", fake)
+    monkeypatch.setattr(dbPackage, "database", fake)
     return fake
 
 
@@ -29,13 +33,13 @@ def db(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 def security(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake = MagicMock()
     fake.hget.return_value = None
-    monkeypatch.setattr(app, "redisSecurityDB", fake)
+    monkeypatch.setattr(clients, "security", fake)
     return fake
 
 
 def login_as(monkeypatch: pytest.MonkeyPatch, user: str | None):
     monkeypatch.setattr(
-        app,
+        auth,
         "sessionGet",
         lambda key, default=None: user if key == "userName" else default,
     )
@@ -55,7 +59,7 @@ def login_as(monkeypatch: pytest.MonkeyPatch, user: str | None):
     ],
 )
 def test_image_name(name: str, valid: bool):
-    assert util.isValidImageName(name) is valid
+    assert images.isValidImageName(name) is valid
 
 
 def test_get_image_rejects_non_jpg(client):
@@ -83,12 +87,14 @@ def _sub(endpoint: str):
     ],
 )
 def test_push_endpoint_allowlist(endpoint: str, valid: bool):
-    assert app.isValidPushSubscription(_sub(endpoint)) is valid
+    assert push.isValidPushSubscription(_sub(endpoint)) is valid
 
 
 def test_push_subscription_requires_keys():
-    assert not app.isValidPushSubscription({"endpoint": "https://fcm.googleapis.com/x"})
-    assert not app.isValidPushSubscription("https://fcm.googleapis.com/x")
+    assert not push.isValidPushSubscription(
+        {"endpoint": "https://fcm.googleapis.com/x"}
+    )
+    assert not push.isValidPushSubscription("https://fcm.googleapis.com/x")
 
 
 # as forwarded by swag and the proxy nginx; the first entry is client-supplied
@@ -110,9 +116,9 @@ def test_client_ip_from_proxy_chain(client, monkeypatch: pytest.MonkeyPatch):
 
 def test_login_throttled_after_max_failures(db, security):
     db.getPasswordHash.return_value = pbkdf2_sha256.hash("correct horse")
-    security.hget.return_value = str(app.LOGIN_MAX_FAILURES)
+    security.hget.return_value = str(config.LOGIN_MAX_FAILURES)
     with app.app.test_request_context(environ_base={"REMOTE_ADDR": "203.0.113.5"}):
-        assert app.verify_password("alice", "correct horse") is False
+        assert auth.verify_password("alice", "correct horse") is False
     security.hget.assert_called_once_with("loginFailures", "203.0.113.5")
     db.getPasswordHash.assert_not_called()
 
@@ -121,21 +127,21 @@ def test_login_failure_is_counted_per_ip(db, security):
     db.getPasswordHash.return_value = pbkdf2_sha256.hash("correct horse")
     pipe = security.pipeline.return_value
     with app.app.test_request_context(environ_base={"REMOTE_ADDR": "203.0.113.5"}):
-        assert app.verify_password("alice", "wrong") is False
-        assert app.verify_password("alice", "correct horse") is True
+        assert auth.verify_password("alice", "wrong") is False
+        assert auth.verify_password("alice", "correct horse") is True
     pipe.hincrby.assert_called_once_with("loginFailures", "203.0.113.5", 1)
     pipe.hexpire.assert_called_once_with(
-        "loginFailures", app.LOGIN_FAILURE_WINDOW_SECONDS, "203.0.113.5", nx=True
+        "loginFailures", config.LOGIN_FAILURE_WINDOW_SECONDS, "203.0.113.5", nx=True
     )
 
 
 def test_unknown_user_still_hashes(db, security, monkeypatch: pytest.MonkeyPatch):
     db.getPasswordHash.return_value = None
     verify = MagicMock(return_value=True)
-    monkeypatch.setattr(app.pbkdf2_sha256, "verify", verify)
+    monkeypatch.setattr(auth.pbkdf2_sha256, "verify", verify)
     with app.app.test_request_context():
-        assert app.verify_password("nobody", "x") is False
-    verify.assert_called_once_with("x", app.DUMMY_PASSWORD_HASH)
+        assert auth.verify_password("nobody", "x") is False
+    verify.assert_called_once_with("x", auth.DUMMY_PASSWORD_HASH)
 
 
 @pytest.mark.parametrize(
@@ -165,23 +171,23 @@ def test_register_existing_username_conflicts(client, db):
 def _insert_raises(monkeypatch: pytest.MonkeyPatch, error: Exception):
     conn = MagicMock()
     conn.cursor.return_value.execute.side_effect = error
-    monkeypatch.setattr(util.Database, "connect", lambda self: (conn, -1, -1))
+    monkeypatch.setattr(mysql.Database, "connect", lambda self: (conn, -1, -1))
 
 
 def test_add_user_duplicate_returns_false(monkeypatch):
     _insert_raises(monkeypatch, pymysql.IntegrityError(1062, "Duplicate entry"))
-    assert util.Database().addUser("alice", "12345678") is False
+    assert mysql.Database().addUser("alice", "12345678") is False
 
 
 def test_add_user_other_integrity_error_raises(monkeypatch):
     _insert_raises(monkeypatch, pymysql.IntegrityError(1452, "foreign key"))
     with pytest.raises(pymysql.IntegrityError):
-        util.Database().addUser("alice", "12345678")
+        mysql.Database().addUser("alice", "12345678")
 
 
 @pytest.fixture
 def image_file(tmp_path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(app, "IMAGE_FOLDER", f"{tmp_path}/")
+    monkeypatch.setattr(images, "IMAGE_FOLDER", f"{tmp_path}/")
     path = tmp_path / IMAGE
     path.write_bytes(b"jpg")
     return path
@@ -228,7 +234,7 @@ def _recipe(**extra):
     "images",
     [
         [IMAGE, "../app/app.py"],
-        ["x.jpg"] * 2 + [f"{i}.jpg" for i in range(app.MAX_RECIPE_IMAGES)],
+        ["x.jpg"] * 2 + [f"{i}.jpg" for i in range(config.MAX_RECIPE_IMAGES)],
         [{"name": IMAGE}],
     ],
 )
@@ -244,7 +250,7 @@ def test_recipe_rejects_invalid_images(client, db, monkeypatch, images):
 def test_recipe_dedupes_images(client, db, monkeypatch):
     login_as(monkeypatch, "alice")
     db.insertRecipe.return_value = {}
-    monkeypatch.setattr(app, "notifyNewRecipe", lambda **_: None)
+    monkeypatch.setattr(push, "notifyNewRecipe", lambda **_: None)
     other = "b" * 64 + ".jpg"
     client.post("/recipes", json=_recipe(images=[IMAGE, other, IMAGE]))
     assert db.insertRecipe.call_args.args[-1] == [IMAGE, other]
@@ -304,8 +310,8 @@ def shopping(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake = MagicMock()
     fake.hkeys.return_value = []
     fake.hvals.return_value = []
-    monkeypatch.setattr(app, "redisShoppingListDB", fake)
-    monkeypatch.setattr(app, "redisStatsDB", MagicMock())
+    monkeypatch.setattr(clients, "shoppingLists", fake)
+    monkeypatch.setattr(clients, "stats", MagicMock())
     return fake
 
 
@@ -316,7 +322,7 @@ def test_shopping_list_accepts_items(client, shopping):
 
 def test_shopping_list_rejects_oversized_item(client, shopping):
     res = client.post(
-        SHARED_LIST, json=[_item(1, "x" * app.MAX_SHOPPING_LIST_ITEM_BYTES)]
+        SHARED_LIST, json=[_item(1, "x" * config.MAX_SHOPPING_LIST_ITEM_BYTES)]
     )
     assert res.status_code == 413
     shopping.hset.assert_not_called()
@@ -330,7 +336,9 @@ def test_shopping_list_rejects_non_object_items(client, shopping):
 
 
 def test_shopping_list_full(client, shopping):
-    shopping.hkeys.return_value = [str(i) for i in range(app.MAX_SHOPPING_LIST_ITEMS)]
+    shopping.hkeys.return_value = [
+        str(i) for i in range(config.MAX_SHOPPING_LIST_ITEMS)
+    ]
     # updating an existing item still works, adding a new one doesn't
     assert client.post(SHARED_LIST, json=[_item(5)]).status_code == 200
     assert client.post(SHARED_LIST, json=[_item("new")]).status_code == 413
@@ -343,6 +351,6 @@ def test_request_size_limited(client, shopping):
 
 
 def test_recipe_json_keeps_legacy_main_image():
-    field = util.MainImage()
+    field = mysql.MainImage()
     assert field.output("image", {"images": json.dumps([IMAGE, "b.jpg"])}) == IMAGE
     assert field.output("image", {"images": "[]"}) == ""

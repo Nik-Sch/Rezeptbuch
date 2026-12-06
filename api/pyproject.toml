@@ -42,7 +42,7 @@ pythonpath = ["."]
 
 [tool.pyright]
 typeCheckingMode = "standard"
-exclude = ["util.py"]
+exclude = ["rezeptbuch/db/mysql.py"]
 reportUnknownMemberType = false
 reportMissingTypeStubs = false
 

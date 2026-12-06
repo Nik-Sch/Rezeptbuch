@@ -5,6 +5,10 @@ import pytest
 from flask.sessions import SecureCookieSessionInterface
 
 import app
+from rezeptbuch import auth, config
+from rezeptbuch import db as dbPackage
+from rezeptbuch.routes import admin
+from rezeptbuch.stores import clients
 
 LIST_ID = "123e4567-e89b-12d3-a456-426614174000"
 
@@ -21,7 +25,7 @@ def db(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake.groupExists.return_value = True
     fake.adminUpdateUser.return_value = True
     fake.adminSetPassword.return_value = True
-    monkeypatch.setattr(app, "db", fake)
+    monkeypatch.setattr(dbPackage, "database", fake)
     login_as(monkeypatch, "admin")
     return fake
 
@@ -29,20 +33,20 @@ def db(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 @pytest.fixture
 def stats(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake = MagicMock()
-    monkeypatch.setattr(app, "redisStatsDB", fake)
+    monkeypatch.setattr(clients, "stats", fake)
     return fake
 
 
 @pytest.fixture
 def lists(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake = MagicMock()
-    monkeypatch.setattr(app, "redisShoppingListDB", fake)
+    monkeypatch.setattr(clients, "shoppingLists", fake)
     return fake
 
 
 def login_as(monkeypatch: pytest.MonkeyPatch, user: str | None):
     monkeypatch.setattr(
-        app,
+        auth,
         "sessionGet",
         lambda key, default=None: user if key == "userName" else default,
     )
@@ -210,7 +214,7 @@ def user_row(name: str, **counts: int) -> dict:
 @pytest.fixture
 def cleanup(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake = MagicMock()
-    monkeypatch.setattr(app, "deleteUserRedisData", fake)
+    monkeypatch.setattr(admin, "deleteUserRedisData", fake)
     return fake
 
 
@@ -247,9 +251,10 @@ def test_delete_user_redis_data(monkeypatch, stats, lists):
     notifications = MagicMock()
     notifications.scan_iter.return_value = [b"n1"]
     notifications.get.return_value = json.dumps({"userName": "spam"}).encode()
-    monkeypatch.setattr(app, "redisNotificationsDB", notifications)
+    monkeypatch.setattr(clients, "notifications", notifications)
 
-    app.deleteUserRedisData("spam")
+    with app.app.app_context():
+        admin.deleteUserRedisData("spam")
 
     sessions.delete.assert_called_once_with(b"session:a")
     lists.delete.assert_called_once_with("lists:spam", "spam")
@@ -271,10 +276,10 @@ def test_delete_group(client, db):
 
 def test_extend_unique_recipe(client, db, monkeypatch):
     recipes = MagicMock()
-    monkeypatch.setattr(app, "redisUniqueRecipeDB", recipes)
+    monkeypatch.setattr(clients, "uniqueRecipes", recipes)
     recipes.expire.return_value = False
     assert client.post("/admin/uniqueRecipes/x/extend").status_code == 404
     recipes.expire.return_value = True
     res = client.post("/admin/uniqueRecipes/x/extend")
-    assert res.get_json() == {"expiresIn": app.UNIQUE_RECIPE_TTL_SECONDS}
-    recipes.expire.assert_called_with("x", app.UNIQUE_RECIPE_TTL_SECONDS)
+    assert res.get_json() == {"expiresIn": config.UNIQUE_RECIPE_TTL_SECONDS}
+    recipes.expire.assert_called_with("x", config.UNIQUE_RECIPE_TTL_SECONDS)

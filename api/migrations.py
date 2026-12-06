@@ -1,16 +1,12 @@
 """Schema migrations applied at api start, on top of the schema restored from backup.sql.
 Each one inspects the live schema, so re-running is a no-op and older backups get upgraded."""
 
-import logging
 from collections.abc import Callable
 from typing import Any
 
-from rich.console import Console
-from rich.logging import RichHandler
+from rezeptbuch.log import getLogger
 
-logger = logging.getLogger("recipes.migrations")
-logger.handlers = [RichHandler(logging.INFO, markup=True, console=Console(width=250))]
-logger.setLevel(logging.INFO)
+logger = getLogger("recipes.migrations")
 
 LOCK = "rezeptbuch_migrations"
 
