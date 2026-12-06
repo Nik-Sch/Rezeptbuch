@@ -10,7 +10,13 @@ import {
   RouterProvider,
 } from 'react-router-dom';
 import { BlueprintProvider, Classes, H1, H3 } from '@blueprintjs/core';
-import recipesHandler, { getUserInfo, ICategory, IRecipe, IUser } from './util/Network';
+import recipesHandler, {
+  fetchUserInfo,
+  getUserInfo,
+  ICategory,
+  IRecipe,
+  IUser,
+} from './util/Network';
 import { usePersistentState, useMobile } from './components/helpers/CustomHooks';
 import { localStorageDarkTheme } from './util/StorageKeys';
 import MobileHeader from './components/MobileHeader';
@@ -26,6 +32,7 @@ const Recipe = lazy(() => import('./components/recipe/Recipe'));
 const UniqueRecipe = lazy(() => import('./components/recipe/UniqueRecipe'));
 const ShoppingList = lazy(() => import('./components/ShoppingList'));
 const LoginPage = lazy(() => import('./components/LoginPage'));
+const Admin = lazy(() => import('./components/admin/Admin'));
 
 function changeThemeClass(darkTheme: boolean) {
   if (darkTheme) {
@@ -117,11 +124,16 @@ function App() {
   useEffect(() => {
     if (authenticated) reportVisit(mobile);
   }, [authenticated, mobile]);
+  // refresh the cached write/admin flags once per load
+  useEffect(() => {
+    if (authenticated) void fetchUserInfo();
+  }, [authenticated]);
 
   const routes = [
     { path: '/', Component: RecipeList, priv: true },
     { path: '/recipes/:id', Component: Recipe, priv: true },
     { path: '/shoppingList', Component: ShoppingList, priv: true },
+    { path: '/admin', Component: Admin, priv: true },
     { path: '/shoppingLists/:listKey/:listName', Component: ShoppingList, priv: false },
     { path: '/uniqueRecipes/:id', Component: UniqueRecipe, priv: false },
     { path: '*', Component: NotFound, priv: false },

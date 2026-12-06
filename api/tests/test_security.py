@@ -1,6 +1,7 @@
 import json
 from unittest.mock import MagicMock
 
+import pymysql
 import pytest
 from passlib.hash import pbkdf2_sha256  # pyright: ignore[reportAttributeAccessIssue]
 
@@ -155,6 +156,29 @@ def test_register_accepts_normal_username(client, db):
     assert res.status_code == 200
 
 
+def test_register_existing_username_conflicts(client, db):
+    db.addUser.return_value = False
+    res = client.post("/users", json={"username": "alice", "password": "12345678"})
+    assert res.status_code == 409
+
+
+def _insert_raises(monkeypatch: pytest.MonkeyPatch, error: Exception):
+    conn = MagicMock()
+    conn.cursor.return_value.execute.side_effect = error
+    monkeypatch.setattr(util.Database, "connect", lambda self: (conn, -1, -1))
+
+
+def test_add_user_duplicate_returns_false(monkeypatch):
+    _insert_raises(monkeypatch, pymysql.IntegrityError(1062, "Duplicate entry"))
+    assert util.Database().addUser("alice", "12345678") is False
+
+
+def test_add_user_other_integrity_error_raises(monkeypatch):
+    _insert_raises(monkeypatch, pymysql.IntegrityError(1452, "foreign key"))
+    with pytest.raises(pymysql.IntegrityError):
+        util.Database().addUser("alice", "12345678")
+
+
 @pytest.fixture
 def image_file(tmp_path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(app, "IMAGE_FOLDER", f"{tmp_path}/")
@@ -281,6 +305,7 @@ def shopping(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fake.hkeys.return_value = []
     fake.hvals.return_value = []
     monkeypatch.setattr(app, "redisShoppingListDB", fake)
+    monkeypatch.setattr(app, "redisStatsDB", MagicMock())
     return fake
 
 

@@ -39,7 +39,20 @@ def recipeImages(cur: Any):
         logger.info("migrated recipe.image to recipe.images")
 
 
-MIGRATIONS: list[Callable[[Any], None]] = [recipeImages]
+def userAdminAndActivity(cur: Any):
+    """user.isAdmin flag plus createdAt/lastSeen (NULL = unknown, for older users)."""
+    columns = {
+        "isAdmin": "tinyint(1) NOT NULL DEFAULT 0",
+        "createdAt": "datetime NULL DEFAULT NULL",
+        "lastSeen": "datetime NULL DEFAULT NULL",
+    }
+    for column, definition in columns.items():
+        if not _hasColumn(cur, "user", column):
+            cur.execute(f"ALTER TABLE `user` ADD `{column}` {definition};")
+            logger.info("added user.%s", column)
+
+
+MIGRATIONS: list[Callable[[Any], None]] = [recipeImages, userAdminAndActivity]
 
 
 def run(conn: Any):

@@ -1,0 +1,22 @@
+.admin {
+  .admin-table {
+    overflow-x: auto;
+    margin-bottom: 20px;
+
+    td {
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .admin-group-select {
+      min-width: 10em;
+    }
+  }
+
+  .admin-new-group {
+    display: flex;
+    gap: 5px;
+    max-width: 300px;
+    margin-bottom: 20px;
+  }
+}

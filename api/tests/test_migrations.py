@@ -1,9 +1,14 @@
+import re
 from unittest.mock import MagicMock
 
 import migrations
 
+USER_COLUMNS = {"user.isAdmin", "user.createdAt", "user.lastSeen"}
+
 
 class FakeCursor:
+    """Tracks columns as "table.column" and applies ADD/DROP COLUMN statements."""
+
     def __init__(self, columns: set[str]):
         self.columns = columns
         self.statements: list[str] = []
@@ -12,13 +17,13 @@ class FakeCursor:
     def execute(self, query: str, params: tuple[str, ...] | list[str] = ()):
         self.statements.append(query)
         if "information_schema" in query:
-            self.result = {"c": int(params[1] in self.columns)}
+            self.result = {"c": int(f"{params[0]}.{params[1]}" in self.columns)}
         elif "GET_LOCK" in query:
             self.result = {"l": 1}
-        elif query.startswith("ALTER TABLE `recipe` ADD `images`"):
-            self.columns.add("images")
-        elif query.startswith("ALTER TABLE `recipe` DROP COLUMN `image`"):
-            self.columns.discard("image")
+        elif m := re.match(r"ALTER TABLE `(\w+)` ADD `(\w+)`", query):
+            self.columns.add(f"{m[1]}.{m[2]}")
+        elif m := re.match(r"ALTER TABLE `(\w+)` DROP COLUMN `(\w+)`", query):
+            self.columns.discard(f"{m[1]}.{m[2]}")
 
     def fetchone(self):
         return self.result
@@ -34,12 +39,17 @@ def run(columns: set[str]) -> FakeCursor:
 
 
 def test_recipe_images_migrates_legacy_column():
-    cur = run({"id", "image"})
-    assert cur.columns == {"id", "images"}
+    cur = run({"recipe.id", "recipe.image"} | USER_COLUMNS)
+    assert cur.columns == {"recipe.id", "recipe.images"} | USER_COLUMNS
     assert any("JSON_ARRAY(`image`)" in q for q in cur.statements)
     assert "RELEASE_LOCK" in cur.statements[-1]
 
 
-def test_recipe_images_is_idempotent():
-    cur = run({"id", "images"})
+def test_user_columns_are_added():
+    cur = run({"recipe.images"})
+    assert USER_COLUMNS <= cur.columns
+
+
+def test_migrations_are_idempotent():
+    cur = run({"recipe.id", "recipe.images"} | USER_COLUMNS)
     assert not any(q.startswith(("ALTER", "UPDATE")) for q in cur.statements)
