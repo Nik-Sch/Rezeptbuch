@@ -6,13 +6,17 @@ import pytest
 import redis
 
 import app
+from rezeptbuch import auth, config, errors, restful
+from rezeptbuch import db as dbPackage
+from rezeptbuch.routes import shoppingLists
+from rezeptbuch.stores import clients
 
 
 def _fake_redis(monkeypatch: pytest.MonkeyPatch, pubsub: MagicMock) -> MagicMock:
     fake = MagicMock()
     fake.hvals.return_value = []
     fake.pubsub.return_value = pubsub
-    monkeypatch.setattr(app, "redisShoppingListDB", fake)
+    monkeypatch.setattr(clients, "shoppingLists", fake)
     return fake
 
 
@@ -33,7 +37,7 @@ def test_stream_releases_connection_on_disconnect(monkeypatch: pytest.MonkeyPatc
     )
     _fake_redis(monkeypatch, pubsub)
 
-    gen = app.shoppinglist_stream("list-1")
+    gen = shoppingLists.shoppinglist_stream("list-1")
     assert next(gen).startswith("data:")  # initial snapshot
     assert next(gen).startswith("data:")  # first pubsub message
     gen.close()  # simulate client disconnect -> GeneratorExit
@@ -48,7 +52,7 @@ def test_stream_releases_connection_on_redis_error(monkeypatch: pytest.MonkeyPat
     fake = _fake_redis(monkeypatch, pubsub)
     fake.hvals.side_effect = redis.RedisError("boom")
 
-    gen = app.shoppinglist_stream("list-1")
+    gen = shoppingLists.shoppinglist_stream("list-1")
 
     assert list(gen) == []  # error swallowed, nothing yielded
     pubsub.close.assert_called_once()
@@ -65,7 +69,7 @@ def test_idle_stream_emits_keepalive(monkeypatch: pytest.MonkeyPatch):
     )
     _fake_redis(monkeypatch, pubsub)
 
-    gen = app.shoppinglist_stream("list-1")
+    gen = shoppingLists.shoppinglist_stream("list-1")
 
     assert next(gen).startswith("data:")  # initial snapshot
     assert next(gen) == ": keepalive\n\n"
@@ -74,27 +78,29 @@ def test_idle_stream_emits_keepalive(monkeypatch: pytest.MonkeyPatch):
     gen.close()
 
     # The read must be bounded, otherwise a disconnect is never noticed.
-    assert pubsub.get_message.call_args.kwargs["timeout"] == app.SSE_KEEPALIVE_SECONDS
+    assert (
+        pubsub.get_message.call_args.kwargs["timeout"] == config.SSE_KEEPALIVE_SECONDS
+    )
     pubsub.close.assert_called_once()
 
 
 def test_keepalive_beats_reverse_proxy_read_timeout():
     """SWAG's proxy_read_timeout defaults to 240s and the in-repo nginx uses 600s;
     the keepalive has to stay comfortably under the tightest of them."""
-    assert app.SSE_KEEPALIVE_SECONDS < 240
+    assert config.SSE_KEEPALIVE_SECONDS < 240
 
 
 def test_redis_error_handler_returns_503():
     """A redis failure maps to a retryable 503, not a 500."""
     with app.app.test_request_context():
-        resp = app.handle_redis_error(redis.RedisError("boom"))
+        resp = errors.handle_redis_error(redis.RedisError("boom"))
     assert resp.status_code == 503
 
 
 def test_db_error_handler_returns_503():
     """A db failure maps to a retryable 503, not a 500."""
     with app.app.test_request_context():
-        resp = app.handle_db_error(pymysql.Error("boom"))
+        resp = errors.handle_db_error(pymysql.Error("boom"))
     assert resp.status_code == 503
 
 
@@ -103,12 +109,27 @@ def test_error_router_sends_backend_outages_to_flask(monkeypatch: pytest.MonkeyP
     500 before flask's errorhandlers run, so the 503 handlers above would never
     fire on /recipes and friends. Only backend outages bypass it."""
     monkeypatch.setattr(
-        app, "_flask_restful_error_router", lambda handler, e: "flask-restful"
+        restful, "_flask_restful_error_router", lambda handler, e: "flask-restful"
     )
 
     def original_handler(e: Exception) -> str:
         return "flask"
 
-    assert app._error_router(original_handler, pymysql.Error("boom")) == "flask"
-    assert app._error_router(original_handler, redis.RedisError("boom")) == "flask"
-    assert app._error_router(original_handler, ValueError("boom")) == "flask-restful"
+    assert restful._error_router(original_handler, pymysql.Error("boom")) == "flask"
+    assert restful._error_router(original_handler, redis.RedisError("boom")) == "flask"
+    assert (
+        restful._error_router(original_handler, ValueError("boom")) == "flask-restful"
+    )
+
+
+def test_resource_db_outage_is_503(monkeypatch: pytest.MonkeyPatch):
+    """The error router must be installed on the app, not just defined."""
+    fake = MagicMock()
+    fake.getRecipes.side_effect = pymysql.Error("boom")
+    monkeypatch.setattr(dbPackage, "database", fake)
+    monkeypatch.setattr(
+        auth,
+        "sessionGet",
+        lambda key, default=None: "alice" if key == "userName" else default,
+    )
+    assert app.app.test_client().get("/recipes").status_code == 503

@@ -1,25 +1,16 @@
 import json
-import logging
 import os
-import re
 
 import pymysql
 from flask import make_response
 from flask_restful import fields, marshal
 from passlib.hash import pbkdf2_sha256
-from rich.console import Console
-from rich.logging import RichHandler
 
-logger = logging.getLogger("recipes.util")
-logger.handlers = [RichHandler(logging.INFO, markup=True, console=Console(width=250))]
-logger.setLevel(logging.INFO)
+from rezeptbuch.log import getLogger
+
+logger = getLogger("recipes.db")
 
 ER_DUP_ENTRY = 1062  # mysql error code of a unique key violation
-IMAGE_NAME_RE = re.compile(r"[0-9A-Za-z_-]+\.jpe?g", re.IGNORECASE)
-
-
-def isValidImageName(name: str) -> bool:
-    return IMAGE_NAME_RE.fullmatch(name) is not None
 
 
 def _toInt(value) -> int | None:

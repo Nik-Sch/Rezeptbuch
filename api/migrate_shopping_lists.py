@@ -1,19 +1,7 @@
 #!/usr/bin/env python3
-"""One-time migration: namespace shared shopping lists under a "shared:" prefix.
-
-Before the access-control fix, shared shopping lists were stored in redis (db 2)
-under their bare UUID, sharing a keyspace with private lists (keyed by the bare
-username) and flask sessions (keyed "session:..."). This script renames each
-bare-UUID hash key to "shared:<uuid>" so the new key-resolution logic in app.py
-finds them again.
-
-Safe to run repeatedly: already-prefixed keys and non-UUID / non-hash keys are
-skipped. Run once after deploying the fix, e.g.:
-
-    docker compose exec api python migrate_shopping_lists.py
-
-If skipped, shared lists simply start empty and repopulate as items are re-added.
-"""
+"""One-time, idempotent: renames bare-UUID shared lists (redis db 2) to "shared:<uuid>",
+the keys rezeptbuch/routes/shoppingLists.py resolves; unrenamed lists start empty.
+Run: docker compose exec api python migrate_shopping_lists.py"""
 
 import re
 

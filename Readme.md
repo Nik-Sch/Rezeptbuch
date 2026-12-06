@@ -14,8 +14,8 @@ Access to the database
 
 ### api/.env
 - `FLASK_KEY=...` secret bytes which are used to securely sign the session cookie (reference https://flask.palletsprojects.com/en/2.3.x/config/#SECRET_KEY)
-- `PUSH_PUBLIC_KEY=...`: vapid key for notification pushing ([generator](https://vapidkeys.com/)) *You need to change the mail address in api/app.py:176 accordingly*
-- `PUSH_PRIVATE_KEY=...`: vapid key for notification pushing ([generator](https://vapidkeys.com/)) *You need to change the mail address in api/app.py:176 accordingly*
+- `PUSH_PUBLIC_KEY=...`: vapid key for notification pushing ([generator](https://vapidkeys.com/)) *You need to change the mail address in api/rezeptbuch/routes/push.py accordingly*
+- `PUSH_PRIVATE_KEY=...`: vapid key for notification pushing ([generator](https://vapidkeys.com/)) *You need to change the mail address in api/rezeptbuch/routes/push.py accordingly*
 - `BACKUP_REPO=https://user:password@some_git.repository` A repository which is used to backup the sql db and all uploaded images. This should be a private repo which will be pushed everytime the `api/backup.sh` script is called. (You may want to make a crontab in the host similiarly to: `0 0 * * * /usr/bin/docker exec rezeptbuch_api_1 ./backup.sh`)
 The repository should contain a `backup.sql` file which creates the tables accordingly in order for the initial db setup to work. You may want to clone https://github.com/rezeptbuch/backup-example
 - `EXPRESS_SECRET`: a secret for the server side renderer to have access to the recipe api to prefetch recipe information to fill link previews.
