@@ -6,6 +6,18 @@ Every push to `main` that passes CI does the following:
 3. `deploy.sh` syncs the checkout to `origin/main`, pulls `<sha>`, and runs `docker compose up -d --wait`, which fails
    unless the healthchecks pass. It then deletes every image tag of this stack except the current and previous one.
 
+## Beta channel
+While the next UI is built on the `mantine` branch, it is served on `beta.<host>` next to the stable UI. Both use the same api, db and redis; logins are per host.
+- The proxy sends hosts starting with `beta.` to the `ui-beta` service and everything else to `ui`. `/api/` goes to the api for both.
+- Every green push to `mantine` builds only the `ui` image (`:<sha>` and `:beta`). `beta-deploy` then sends `<sha> beta` over the same key.
+- `deploy.sh <sha> beta` updates only `ui-beta` (no git sync) and stores the tag in `.deployed-beta-tag`. A normal deploy reuses that tag, so it doesn't reset `ui-beta` to `:main`.
+- The stable UI shows a dismissible "try the new design" banner and a menu link to the same page on `beta.<host>`. Both are hidden on `localhost`, IPs and `beta.*`.
+
+One-time setup:
+- The `mantine` branch is protected so that only the maintainer can push or merge into it. This has to be in place **before** the next step, because anything merged there gets the deploy key.
+- The `production` environment allows deployments from `main` and `mantine`.
+- DNS, plus a route and TLS certificate in the host proxy, for `beta.<host>` → the `rezeptbuch` container.
+
 ## One-time setup
 
 **GitHub** (repo → Settings):
@@ -25,7 +37,10 @@ Every push to `main` that passes CI does the following:
   PAT that has `read:packages`, or set the package to public.
 
 ## Rollback
+The beta UI: `cd /home/niklas/rezeptbuch && TAG=$(cat .deployed-tag) BETA_TAG=<sha> docker compose up -d --no-deps ui-beta`.
+
+The stable stack:
 ```sh
-cd /home/niklas/rezeptbuch && TAG=$(git rev-parse HEAD~1) docker compose up -d   # or any sha with a pushed image
+cd /home/niklas/rezeptbuch && TAG=$(git rev-parse HEAD~1) BETA_TAG=$(cat .deployed-beta-tag) docker compose up -d   # or any sha with a pushed image
 ```
 The previous deployed tag is still stored locally, so rolling back to it doesn't need a pull.

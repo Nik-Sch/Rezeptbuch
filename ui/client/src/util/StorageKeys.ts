@@ -11,3 +11,4 @@ export const sessionStorageSearchInIngredients = 'searchInIngredients';
 export const sessionStorageSearchString = 'searchString';
 export const sessionStorageSortingOrder = 'sortingOrder';
 export const sessionStorageScrollPosition = 'scrollPosition';
+export const localStorageBetaBannerDismissed = 'betaBannerDismissed';

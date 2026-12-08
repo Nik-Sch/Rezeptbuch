@@ -13,6 +13,7 @@ import { DarkModeSwitch } from './helpers/DarkModeSwitch';
 import { LanguageSelect } from './helpers/LanguageSelect';
 import LogoutButton from './helpers/LogoutButton';
 import { AppVersion } from './helpers/AppVersion';
+import { BetaLink } from './BetaBanner';
 import { getUserInfo } from '../util/Network';
 
 export type Counts = Record<number, number>;
@@ -106,6 +107,7 @@ export default function SideMenu(props: ISideMenuProps) {
         <Divider className="menu-item" />
 
         <NavigationLinks navigationLinks={menuLinks} />
+        <BetaLink />
 
         {typeof props.children !== 'undefined' && <Divider className="menu-item" />}
         {props.children}

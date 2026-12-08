@@ -7,4 +7,4 @@ redisStorage/
 **/*.env
 **/*.vscode
 ui.old
-.deployed-tag
+.deployed-*tag

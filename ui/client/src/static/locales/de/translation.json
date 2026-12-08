@@ -183,5 +183,9 @@
   "adminGroupHasUsers": "Die Gruppe hat noch Nutzer.",
   "adminListName": "Name",
   "adminExtendLink": "Auf 30 Tage verlängern",
-  "adminLinkExtended": "Der Link wurde verlängert."
+  "adminLinkExtended": "Der Link wurde verlängert.",
+  "betaTitle": "Probier das neue Design aus",
+  "betaText": "Eine überarbeitete, fürs Handy gemachte App wird gerade getestet. Sie nutzt dieselben Rezepte und Einkaufslisten, du musst dich nur einmal neu anmelden.",
+  "betaLink": "Neues Design ausprobieren (Beta)",
+  "dismiss": "Ausblenden"
 }
