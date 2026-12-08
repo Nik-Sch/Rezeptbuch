@@ -1,15 +1,15 @@
-import React, { lazy, Suspense, useEffect } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import './App.scss';
 import {
   Route,
   createBrowserRouter,
   Navigate,
-  Outlet,
   useLocation,
   createRoutesFromElements,
   RouterProvider,
 } from 'react-router-dom';
-import { BlueprintProvider, Classes, H1, H3 } from '@blueprintjs/core';
+import { BlueprintProvider, Classes } from '@blueprintjs/core';
+import { Loader, Text, Title, useComputedColorScheme } from '@mantine/core';
 import recipesHandler, {
   fetchUserInfo,
   getUserInfo,
@@ -18,14 +18,11 @@ import recipesHandler, {
   IUser,
 } from './util/Network';
 import { useMobile } from './components/helpers/CustomHooks';
-import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
-import MobileHeader from './components/MobileHeader';
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { notify } from './util/notify';
-import SideMenu, { INavigationLink } from './components/SideMenu';
 import { reportVisit } from './util/analytics';
+import AppLayout from './components/layout/AppLayout';
 
 const RecipeList = lazy(() => import('./components/recipeList/RecipeList'));
 const Recipe = lazy(() => import('./components/recipe/Recipe'));
@@ -34,60 +31,28 @@ const ShoppingList = lazy(() => import('./components/ShoppingList'));
 const LoginPage = lazy(() => import('./components/LoginPage'));
 const Admin = lazy(() => import('./components/admin/Admin'));
 
-export interface IDarkThemeProps {
-  darkTheme: boolean;
-  onDarkThemeChanged: (theme: boolean) => void;
-}
-
-function NotFound(props: IDarkThemeProps) {
+function NotFound() {
   const { t } = useTranslation();
-  const mobile = useMobile();
-  const navigationLinks: INavigationLink[] = [
-    { to: '/', icon: 'git-repo', text: t('recipes'), active: true },
-    { to: '/shoppingList', icon: 'shopping-cart', text: t('shoppingList') },
-  ];
-
   return (
-    <>
-      {mobile && <MobileHeader darkThemeProps={props} navigationLinks={navigationLinks} />}
-      <div className="body">
-        {mobile || <SideMenu darkModeProps={props} currentNavigation="recipes" />}
-        <div className="main-content">
-          <H1>{t('404Header')}</H1>
-          <H3>{t('404Text')}</H3>
-        </div>
-      </div>
-    </>
+    <div className="main-content">
+      <Title order={1}>{t('404Header')}</Title>
+      <Text size="lg" mt="sm">
+        {t('404Text')}
+      </Text>
+    </div>
   );
 }
 
-function Fallback(props: IDarkThemeProps) {
-  const mobile = useMobile();
-  const { t } = useTranslation();
-  const navigationLinks: INavigationLink[] = [
-    { to: '/', icon: 'git-repo', text: t('recipes'), active: true },
-    { to: '/shoppingList', icon: 'shopping-cart', text: t('shoppingList') },
-  ];
-
-  return (
-    <>
-      {mobile && <MobileHeader darkThemeProps={props} navigationLinks={navigationLinks} />}
-      <div className="body">
-        {mobile || <SideMenu darkModeProps={props} currentNavigation="recipes" />}
-        <div className="main-content">
-          <H3>Loading...</H3>
-        </div>
-      </div>
-    </>
-  );
-}
+const fallback = (
+  <div className="main-content">
+    <Loader />
+  </div>
+);
 
 function App() {
   const [t] = useTranslation();
 
-  const { setColorScheme } = useMantineColorScheme();
   const darkTheme = useComputedColorScheme('light') === 'dark';
-  const handleThemeChange = (theme: boolean) => setColorScheme(theme ? 'dark' : 'light');
   // Blueprint components follow the body class until they are all migrated
   useEffect(() => {
     document.body.classList.toggle(Classes.DARK, darkTheme);
@@ -127,55 +92,38 @@ function App() {
     { path: '/admin', Component: Admin, priv: true },
     { path: '/shoppingLists/:listKey/:listName', Component: ShoppingList, priv: false },
     { path: '/uniqueRecipes/:id', Component: UniqueRecipe, priv: false },
-    { path: '*', Component: NotFound, priv: false },
   ];
 
-  const fallback = <Fallback darkTheme={darkTheme} onDarkThemeChanged={handleThemeChange} />;
-
-  // Pathless layout route: its <Suspense> renders inside the router context, so the
-  // fallback (which shows the nav chrome via <Link>) has access to router context while
-  // lazy route chunks load. (v7 removed RouterProvider's `fallbackElement`.)
   const router = createBrowserRouter(
     createRoutesFromElements(
-      <Route
-        element={
-          <Suspense fallback={fallback}>
-            <Outlet />
-          </Suspense>
-        }
-      >
+      <>
         <Route
           path="/login"
           element={
-            <div className="page">
-              <LoginPage
-                darkTheme={darkTheme}
-                onDarkThemeChanged={handleThemeChange}
-                setAuthenticated={(success) => setAuthenticated(success)}
-              />
-            </div>
+            <Suspense fallback={null}>
+              <LoginPage setAuthenticated={(success) => setAuthenticated(success)} />
+            </Suspense>
           }
         />
-        {routes.map(({ path, Component, priv }) => (
-          <Route
-            key={path || 'undefined'}
-            path={path}
-            element={
-              priv ? (
-                <RequireAuth authenticated={authenticated}>
-                  <div className="page">
-                    <Component darkTheme={darkTheme} onDarkThemeChanged={handleThemeChange} />
-                  </div>
-                </RequireAuth>
-              ) : (
-                <div className="page">
-                  <Component darkTheme={darkTheme} onDarkThemeChanged={handleThemeChange} />
-                </div>
-              )
-            }
-          />
-        ))}
-      </Route>,
+        <Route element={<AppLayout fallback={fallback} />}>
+          {routes.map(({ path, Component, priv }) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                priv ? (
+                  <RequireAuth authenticated={authenticated}>
+                    <Component />
+                  </RequireAuth>
+                ) : (
+                  <Component />
+                )
+              }
+            />
+          ))}
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </>,
     ),
   );
 
@@ -201,10 +149,7 @@ function RequireAuth({
   const location = useLocation();
 
   if (!authenticated) {
-    // Redirect them to the /login page, but save the current location they were
-    // trying to go to when they were redirected. This allows us to send them
-    // along to that page after they login, which is a nicer user experience
-    // than dropping them off on the home page.
+    // back to the requested page after login
     return <Navigate to="/login" state={{ from: location }} replace={true} />;
   }
 

@@ -32,27 +32,25 @@ import {
 import { notify } from '../../util/notify';
 import { useTranslation } from 'react-i18next';
 import { CategorySuggest } from '../helpers/CategorySuggest';
-import MobileHeader from '../MobileHeader';
 import ImagePart from './ImagePart';
 import './Recipe.scss';
 import classNames from 'classnames';
-import { IDarkThemeProps } from '../../App';
 import { useMobile, useOnline } from '../helpers/CustomHooks';
 import { CategorySelect } from '../helpers/CategorySelect';
 import ShareButton from './ShareButton';
 import { DesktopIngredients, showDot } from './Ingredients';
 import DescriptionTextArea from './DescriptionTextArea';
 import CommentSection from './CommentSection';
-import SideMenu, { INavigationLink } from '../SideMenu';
 import { addShoppingItems } from '../ShoppingList';
 import ReactRouterPrompt from 'react-router-prompt';
 import { v4 } from 'uuid';
+import { ShellHeader } from '../layout/ShellSlots';
 
 function verifyRecipe(recipe: IRecipe | IRecipeWithIngredientId): boolean {
   return recipe.title.trim() !== '' && recipe.category.id !== -1;
 }
 
-export default function Recipe(props: IDarkThemeProps) {
+export default function Recipe() {
   let { id } = useParams();
   if (typeof id === 'undefined' || isNaN(parseInt(id))) {
     id = undefined;
@@ -303,11 +301,6 @@ export default function Recipe(props: IDarkThemeProps) {
     names.forEach((name) => unsavedUploads.current.add(name));
   };
 
-  const navigationLinks: INavigationLink[] = [
-    { to: '/', icon: 'git-repo', text: t('recipes'), active: true },
-    { to: '/shoppingList', icon: 'shopping-cart', text: t('shoppingList') },
-  ];
-
   const addIngredientsToShoppingList = () => {
     addShoppingItems(recipe.ingredients.filter(showDot).map((v) => v.ingredient));
     void navigate('/shoppingList');
@@ -335,7 +328,6 @@ export default function Recipe(props: IDarkThemeProps) {
     if (error) {
       return (
         <div className="body">
-          <MobileHeader darkThemeProps={props} navigationLinks={navigationLinks} />
           <div className="recipe-container-mobile">
             <div className="text-wrapper">
               <H2 className="title">{t('notFound')}</H2>
@@ -347,7 +339,7 @@ export default function Recipe(props: IDarkThemeProps) {
     return (
       <>
         {prompt}
-        <MobileHeader darkThemeProps={props} navigationLinks={navigationLinks}>
+        <ShellHeader>
           <Dialog
             className="mobile-cancel-dialog"
             isOpen={mobileCancelIsOpen}
@@ -470,7 +462,7 @@ export default function Recipe(props: IDarkThemeProps) {
               )}
             </div>
           )}
-        </MobileHeader>
+        </ShellHeader>
         <div className="recipe-container-mobile">
           <ImagePart
             images={recipe.images}
@@ -583,7 +575,6 @@ export default function Recipe(props: IDarkThemeProps) {
     if (error) {
       return (
         <div className="body">
-          <SideMenu darkModeProps={props} currentNavigation="recipes" />
           <div className="main-content">
             <div className="recipe-container">
               <div className="recipe">
@@ -598,7 +589,6 @@ export default function Recipe(props: IDarkThemeProps) {
       <>
         {prompt}
         <div className="body">
-          <SideMenu darkModeProps={props} currentNavigation="recipes" />
           <div className="main-content">
             <div className="recipe-container">
               <div className="recipe">

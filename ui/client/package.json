@@ -12,6 +12,7 @@
     "@mantine/hooks": "^9.9.0",
     "@mantine/modals": "^9.9.0",
     "@mantine/notifications": "^9.9.0",
+    "@tabler/icons-react": "^3.56.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

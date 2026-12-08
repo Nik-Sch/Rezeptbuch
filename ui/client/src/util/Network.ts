@@ -420,16 +420,18 @@ class Recipes {
       // fetch users, categories, comments and finally recipes
       let reloadCommentsAfterFetching = false;
 
+      if (this.userCache.length === 0) {
+        this.userCache = (await get<IUser[]>(USER_CACHE)) ?? [];
+      }
       let url = '/api/users';
+      // the checksum only helps if the cached data survived (browsers may evict IndexedDB)
       let checksum = localStorage.getItem(localStorageUserChecksum);
-      if (checksum) {
+      if (checksum && this.userCache.length > 0) {
         url += `?checksum=${checksum}`;
       }
       let result = await fetch(url);
       if (result.status === 204) {
-        if (this.userCache.length === 0) {
-          this.userCache = (await get<IUser[]>(USER_CACHE)) ?? [];
-        }
+        // unchanged: keep the cache
       } else if (result.status !== 200) {
         await fetchUserInfo();
         return;
@@ -444,16 +446,18 @@ class Recipes {
         localStorage.setItem(localStorageUserChecksum, JSON.stringify(resultJson.checksum));
       }
 
+      if (this.categoryCache.length === 0) {
+        this.categoryCache = (await get<ICategory[]>(CATEGORY_CACHE)) ?? [];
+      }
       url = '/api/categories';
+      // the checksum only helps if the cached data survived (browsers may evict IndexedDB)
       checksum = localStorage.getItem(localStorageCategoryChecksum);
-      if (checksum) {
+      if (checksum && this.categoryCache.length > 0) {
         url += `?checksum=${checksum}`;
       }
       result = await fetch(url);
       if (result.status === 204) {
-        if (this.categoryCache.length === 0) {
-          this.categoryCache = (await get<ICategory[]>(CATEGORY_CACHE)) ?? [];
-        }
+        // unchanged: keep the cache
       } else if (result.status !== 200) {
         await fetchUserInfo();
         return;
@@ -468,16 +472,18 @@ class Recipes {
         localStorage.setItem(localStorageCategoryChecksum, JSON.stringify(resultJson.checksum));
       }
 
+      if (this.commentCache.length === 0) {
+        this.commentCache = (await get<IApiComment[]>(COMMENT_CACHE)) ?? [];
+      }
       url = '/api/comments';
+      // the checksum only helps if the cached data survived (browsers may evict IndexedDB)
       checksum = localStorage.getItem(localStorageCommentChecksum);
-      if (checksum) {
+      if (checksum && this.commentCache.length > 0) {
         url += `?checksum=${checksum}`;
       }
       result = await fetch(url);
       if (result.status === 204) {
-        if (this.commentCache.length === 0) {
-          this.commentCache = (await get<IApiComment[]>(COMMENT_CACHE)) ?? [];
-        }
+        // unchanged: keep the cache
       } else if (result.status !== 200) {
         await fetchUserInfo();
         return;
@@ -492,16 +498,18 @@ class Recipes {
         localStorage.setItem(localStorageCommentChecksum, JSON.stringify(resultJson.checksum));
       }
 
+      if (this.recipeCache.length === 0) {
+        this.recipeCache = (await get<IRecipe[]>(RECIPE_CACHE)) ?? [];
+      }
       url = '/api/recipes';
+      // the checksum only helps if the cached data survived (browsers may evict IndexedDB)
       checksum = localStorage.getItem(localStorageRecipeChecksum);
-      if (checksum) {
+      if (checksum && this.recipeCache.length > 0) {
         url += `?checksum=${checksum}`;
       }
       result = await fetch(url);
       if (result.status === 204) {
-        if (this.recipeCache.length === 0) {
-          this.recipeCache = (await get<IRecipe[]>(RECIPE_CACHE)) ?? [];
-        }
+        // unchanged: keep the cache
       } else if (result.status !== 200) {
         await fetchUserInfo();
         return;

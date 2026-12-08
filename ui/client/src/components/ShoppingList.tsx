@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import MobileHeader from './MobileHeader';
 import {
   Collapse,
   H1,
@@ -24,8 +23,6 @@ import {
 } from '@blueprintjs/core';
 import { usePersistentState, useMobile } from './helpers/CustomHooks';
 import { useTranslation } from 'react-i18next';
-import { IDarkThemeProps } from '../App';
-import SideMenu, { INavigationLink } from './SideMenu';
 import dayjs from 'dayjs';
 import './ShoppingList.scss';
 import classNames from 'classnames';
@@ -50,6 +47,7 @@ import { Select } from '@blueprintjs/select';
 import { useNavigate, useParams } from 'react-router-dom';
 import { shareLink } from './recipe/ShareButton';
 import { notify } from '../util/notify';
+import { ShellHeader } from './layout/ShellSlots';
 
 export interface IShoppingItem {
   text: string;
@@ -522,7 +520,7 @@ function ShoppingListSelect(props: {
   );
 }
 
-export default function ShoppingList(props: IDarkThemeProps) {
+export default function ShoppingList() {
   const { listKey, listName } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -818,11 +816,6 @@ export default function ShoppingList(props: IDarkThemeProps) {
     }
   }, [authenticated, listKey, listName, navigate, setState, state]);
 
-  const navigationLinks: INavigationLink[] = [
-    { to: '/', icon: 'git-repo', text: t('recipes') },
-    { to: '/shoppingList', icon: 'shopping-cart', text: t('shoppingList'), active: true },
-  ];
-
   const updateElement = (changedItem: IShoppingItem) => {
     const oldItem = state.lists[state.active].items.find((v) => v.id === changedItem.id);
     if (typeof oldItem === 'undefined') {
@@ -1013,7 +1006,7 @@ export default function ShoppingList(props: IDarkThemeProps) {
         />
       </Dialog>
       {mobile && (
-        <MobileHeader darkThemeProps={props} navigationLinks={navigationLinks}>
+        <ShellHeader>
           {statusElement}
           <Icon
             className={classNames(
@@ -1033,10 +1026,9 @@ export default function ShoppingList(props: IDarkThemeProps) {
             size={24}
             onClick={removeAllItems}
           />
-        </MobileHeader>
+        </ShellHeader>
       )}
       <div className="body">
-        {!mobile && <SideMenu darkModeProps={props} currentNavigation="shopping-list" />}
         <div className="main-content">
           <div className="shopping-list-wrapper">
             <div className="shopping-list-head">

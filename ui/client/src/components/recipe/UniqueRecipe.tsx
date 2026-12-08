@@ -10,12 +10,9 @@ import {
 
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
-import { IDarkThemeProps } from '../../App';
 import { CategorySelect } from '../helpers/CategorySelect';
 import { CategorySuggest } from '../helpers/CategorySuggest';
 import { useMobile } from '../helpers/CustomHooks';
-import MobileHeader from '../MobileHeader';
-import SideMenu, { INavigationLink } from '../SideMenu';
 import CommentSection from './CommentSection';
 import DescriptionTextArea from './DescriptionTextArea';
 import ImagePart from './ImagePart';
@@ -23,8 +20,9 @@ import { DesktopIngredients, showDot } from './Ingredients';
 import './Recipe.scss';
 import ShareButton from './ShareButton';
 import { v4 } from 'uuid';
+import { ShellHeader } from '../layout/ShellSlots';
 
-export default function UniqueRecipe(props: IDarkThemeProps) {
+export default function UniqueRecipe() {
   const { id } = useParams();
   const [t] = useTranslation();
 
@@ -51,17 +49,10 @@ export default function UniqueRecipe(props: IDarkThemeProps) {
     });
   }, [id]);
 
-  const navigationLinks: INavigationLink[] = [
-    { to: '/', icon: 'git-repo', text: t('recipes'), active: true },
-    { to: '/shoppingList', icon: 'shopping-cart', text: t('shoppingList') },
-  ];
-
   if (error) {
     return (
       <>
-        {mobile && <MobileHeader darkThemeProps={props} navigationLinks={navigationLinks} />}
         <div className="body">
-          {mobile || <SideMenu darkModeProps={props} currentNavigation="recipes" />}
           <div className="main-content">
             <H2>{t('notFound')}</H2>
           </div>
@@ -72,13 +63,13 @@ export default function UniqueRecipe(props: IDarkThemeProps) {
   if (mobile) {
     return (
       <>
-        <MobileHeader darkThemeProps={props} navigationLinks={navigationLinks}>
+        <ShellHeader>
           {loaded && (
             <div className="edit-container">
               <ShareButton recipe={recipe} />
             </div>
           )}
-        </MobileHeader>
+        </ShellHeader>
         <div className="recipe-container-mobile">
           <ImagePart images={recipe.images} editable={false} className="image" />
           <div className="text-wrapper">
@@ -158,7 +149,6 @@ export default function UniqueRecipe(props: IDarkThemeProps) {
     return (
       <>
         <div className="body">
-          <SideMenu darkModeProps={props} currentNavigation="recipes" />
           <div className="main-content">
             <div className="recipe-container">
               <div className="recipe">

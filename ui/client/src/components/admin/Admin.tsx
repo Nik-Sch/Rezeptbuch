@@ -22,7 +22,6 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { IDarkThemeProps } from '../../App';
 import i18n from '../../util/i18n';
 import {
   adminGet,
@@ -35,8 +34,6 @@ import {
 } from '../../util/Network';
 import { notify } from '../../util/notify';
 import { useMobile } from '../helpers/CustomHooks';
-import MobileHeader from '../MobileHeader';
-import SideMenu, { INavigationLink } from '../SideMenu';
 import './Admin.scss';
 
 dayjs.extend(localizedFormat);
@@ -478,24 +475,16 @@ function UniqueRecipes() {
   );
 }
 
-export default function Admin(props: IDarkThemeProps) {
+export default function Admin() {
   const [t] = useTranslation();
   const mobile = useMobile();
   // loaded here so the users request doubles as the access check (the api enforces it)
   const [users, reloadUsers, denied] = useAdminData<IAdminUser[]>('users');
   const [groups, reloadGroups] = useAdminData<IAdminGroup[]>('groups');
 
-  const navigationLinks: INavigationLink[] = [
-    { to: '/', icon: 'git-repo', text: t('recipes') },
-    { to: '/shoppingList', icon: 'shopping-cart', text: t('shoppingList') },
-    { to: '/admin', icon: 'shield', text: t('admin'), active: true },
-  ];
-
   return (
     <>
-      {mobile && <MobileHeader darkThemeProps={props} navigationLinks={navigationLinks} />}
       <div className="body">
-        {mobile || <SideMenu darkModeProps={props} currentNavigation="admin" />}
         <div className="main-content admin">
           <H2>{t('admin')}</H2>
           {denied ? (

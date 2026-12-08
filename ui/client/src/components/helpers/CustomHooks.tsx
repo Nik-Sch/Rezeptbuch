@@ -1,5 +1,5 @@
 import { useState, useEffect, Dispatch, SetStateAction } from 'react';
-import variables from '../../util/variables.module.scss';
+import { useMediaQuery } from '@mantine/hooks';
 
 function getWindowDimensions() {
   const { innerWidth: width, innerHeight: height } = window;
@@ -24,9 +24,9 @@ export function useWindowDimensions() {
   return windowDimensions;
 }
 
+/** Below Mantine's `md` breakpoint, where the shell shows the header and drawer. */
 export function useMobile() {
-  const { width, height } = useWindowDimensions();
-  return width <= parseInt(variables.mobileWidth) || height <= parseInt(variables.mobileWidth);
+  return useMediaQuery('(max-width: 61.99em)', undefined, { getInitialValueInEffect: false });
 }
 
 export function useOnline() {

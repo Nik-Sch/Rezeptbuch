@@ -8,7 +8,7 @@
     padding: 0 25px;
   }
 }
-.side-menu .sort-recipes .#{bp.$bp-ns}-popover-wrapper .#{bp.$bp-ns}-popover-target {
+.navbar-slot .sort-recipes .#{bp.$bp-ns}-popover-wrapper .#{bp.$bp-ns}-popover-target {
   display: unset;
 }
 
@@ -33,4 +33,13 @@
       max-width: 80%;
     }
   }
+}
+
+.navbar-slot .menu-item {
+  margin: 10px 0;
+}
+
+.mobile-header .recipe-search {
+  flex: 1;
+  min-width: 0;
 }
