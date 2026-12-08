@@ -1,27 +1,25 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import recipesHandler, { IRecipe, ICategory, getUserInfo, IUser } from '../../util/Network';
 import {
-  Classes,
-  Icon,
-  InputGroup,
+  ActionIcon,
+  Affix,
   Button,
-  H3,
-  Dialog,
   Divider,
+  Drawer,
+  Indicator,
+  Stack,
+  Title,
   Tooltip,
-  DialogBody,
-  DialogFooter,
-} from '@blueprintjs/core';
+} from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { useWindowVirtualizer } from '@tanstack/react-virtual';
+import { IconFilter, IconPlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
-import { ISort, SortSelect } from '../helpers/SortSelect';
-import { useMobile, useSessionState, useOnline, useWindowDimensions } from '../helpers/CustomHooks';
+import { Link } from 'react-router-dom';
+import { useMobile, useSessionState, useOnline } from '../helpers/CustomHooks';
 import RecipeListItem from './RecipeListItem';
 import { ShellHeader, ShellNavbar } from '../layout/ShellSlots';
-
-import './RecipeList.scss';
-import classNames from 'classnames';
-import { Link } from 'react-router-dom';
 import AskForNotifications from '../AskForNotifications';
 import { isNotificationAvailable, registerSW } from '../../serviceWorkerRegistration';
 import {
@@ -33,16 +31,10 @@ import {
   sessionStorageScrollPosition,
 } from '../../util/StorageKeys';
 import { notify } from '../../util/notify';
-import { Button as MantineButton, Stack } from '@mantine/core';
-import { List } from 'react-virtualized';
 import i18n from '../../util/i18n';
-import { CategoryMultiSelect } from '../helpers/CategoryMultiSelect';
-import { UserMultiSelect } from '../helpers/UserMultiSelect';
 import { searchRecipes } from '../../util/recipeSearch';
-const sortOptions: ISort[] = [
-  { key: 'date', textKey: 'sortDate' },
-  { key: 'title', textKey: 'sortTitle' },
-];
+import { Counts, FilterSelect, ISort, SearchInput, SortControl } from './RecipeFilters';
+import classes from './RecipeList.module.css';
 
 function onServiceWorkerSuccess() {
   notify({ message: i18n.t('offline'), position: 'bottom-center', autoClose: 7500 });
@@ -53,9 +45,9 @@ function onServiceWorkerUpdate() {
     message: (
       <Stack gap="xs" align="flex-start">
         {i18n.t('newVersion')}
-        <MantineButton size="compact-sm" variant="light" onClick={() => window.location.reload()}>
+        <Button size="compact-sm" variant="light" onClick={() => window.location.reload()}>
           {i18n.t('updateNow')}
-        </MantineButton>
+        </Button>
       </Stack>
     ),
     intent: 'primary',
@@ -63,8 +55,6 @@ function onServiceWorkerUpdate() {
     autoClose: 10000,
   });
 }
-
-export type Counts = Record<number, number>;
 
 export default function RecipeList() {
   document.title = 'Unsere Rezepte';
@@ -103,10 +93,9 @@ export default function RecipeList() {
     sessionStorageSortingOrder,
   );
   const [recipesToShow, setRecipesToShow] = useState<IRecipe[]>([]);
-  const [filterIsOpen, setFilterIsOpen] = useState(false);
+  const [filterIsOpen, { open: openFilter, close: closeFilter }] = useDisclosure(false);
   const timeout = useRef<number | undefined>(undefined);
   const mobile = useMobile();
-  const { width: windowWidth } = useWindowDimensions();
   const status = getUserInfo();
   const hasWriteAccess = status?.write ?? false;
 
@@ -221,160 +210,62 @@ export default function RecipeList() {
     sortingOrder,
   ]);
 
-  const handleSearchChange = (value: string) => {
-    setSearchString(value);
-  };
+  const canAdd = online && hasWriteAccess;
+  const filterActive = filteredCategories.length > 0 || filteredUsers.length > 0;
 
-  const onSortSelected = (v: ISort, d: boolean) => {
-    setSortingOrder({ sortValue: v, desc: d });
-  };
-
-  const searchClearButton =
-    searchString.length === 0 ? undefined : (
-      <Button icon="cross" variant="minimal" onClick={() => handleSearchChange('')} />
-    );
-
-  const searchInIngredientsButton = (
-    <Tooltip
-      content={
-        searchInIngredients ? t('tooltipSearchInIngredients') : t('tooltipNotSearchInIngredients')
-      }
-      position="bottom"
-      popoverClassName={Classes.POPOVER_CONTENT_SIZING}
-      renderTarget={({ ref, ...tooltipProps }) => (
-        <Button
-          {...tooltipProps}
-          icon="properties"
-          ref={ref}
-          intent={searchInIngredients ? 'primary' : 'none'}
-          variant="minimal"
-          onClick={() => setSearchInIngredients(!searchInIngredients)}
-        />
-      )}
+  const search = (
+    <SearchInput
+      value={searchString}
+      onChange={setSearchString}
+      inIngredients={searchInIngredients}
+      onInIngredientsChange={setSearchInIngredients}
     />
   );
 
   const sortAndFilter = (
     <>
-      <UserMultiSelect
+      <FilterSelect
+        className="filter-users"
         placeholder={t('filterForUsers')}
-        noResultText={t('noUsersFound')}
-        onUserSelected={setFilteredUsers}
-        userCounts={userCounts}
-        selectedUsers={filteredUsers}
-        allUsers={users}
-        className="filter-users menu-item"
+        nothingFound={t('noUsersFound')}
+        items={users}
+        label={(user) => user.user}
+        selected={filteredUsers}
+        counts={userCounts}
+        onChange={setFilteredUsers}
       />
-      <CategoryMultiSelect
+      <FilterSelect
+        className="filter-categories"
         placeholder={t('filterForCategories')}
-        noResultText={t('noCategoryFound')}
-        onCategorySelected={setFilteredCategories}
-        selectedCategories={filteredCategories}
-        categoryCounts={categoryCounts}
-        allCategories={categories}
-        className="filter-categories menu-item"
+        nothingFound={t('noCategoryFound')}
+        items={categories}
+        label={(category) => category.name}
+        selected={filteredCategories}
+        counts={categoryCounts}
+        onChange={setFilteredCategories}
       />
-
-      <Divider className="menu-item" />
-      <SortSelect
-        className="menu-item sort-recipes"
-        fill={true}
-        items={sortOptions}
-        onSelected={onSortSelected}
-        selectedDesc={sortingOrder.desc}
-        selectedValue={sortingOrder.sortValue}
+      <Divider />
+      <SortControl
+        value={sortingOrder.sortValue}
+        desc={sortingOrder.desc}
+        onChange={(sortValue, desc) => setSortingOrder({ sortValue, desc })}
       />
     </>
   );
 
-  const sideMenu = (
-    <ShellNavbar>
-      <InputGroup
-        leftIcon="search"
-        rightElement={searchInIngredientsButton}
-        placeholder={t('searchRecipe')}
-        value={searchString}
-        className="search-recipe menu-item"
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleSearchChange(e.target.value)}
-      />
-
-      {sortAndFilter}
-
-      <Tooltip
-        disabled={online && hasWriteAccess}
-        content={hasWriteAccess ? t('tooltipOffline') : t('tooltipNoWrite')}
-        position="bottom"
-        renderTarget={({ ref, ...tooltipProps }) => (
-          <Link
-            {...tooltipProps}
-            ref={ref}
-            to={online && hasWriteAccess ? '/recipes/new' : ''}
-            className={classNames(
-              'add-recipe',
-              Classes.BUTTON,
-              Classes.INTENT_PRIMARY,
-              online && hasWriteAccess ? '' : Classes.DISABLED,
-              Classes.FILL,
-              Classes.ALIGN_LEFT,
-            )}
-            role="button"
-          >
-            <Icon icon="add" />
-            <span className={Classes.BUTTON_TEXT}>{t('newRecipe')}</span>
-          </Link>
-        )}
-      />
-    </ShellNavbar>
-  );
-
-  const filterActive = filteredCategories.length > 0 || filteredUsers.length > 0;
-
-  const mobileHeader = (
-    <ShellHeader>
-      <>
-        <Icon
-          className={classNames(Classes.BUTTON, Classes.MINIMAL)}
-          icon={filterActive ? 'filter-keep' : 'filter'}
-          intent={filterActive ? 'primary' : 'none'}
-          size={24}
-          onClick={() => {
-            setFilterIsOpen(!filterIsOpen);
-            if (!filterIsOpen) {
-              // going to open filter
-              window.scrollTo(0, 0);
-            }
-          }}
-        />
-        <InputGroup
-          leftIcon="search"
-          size="large"
-          rightElement={searchClearButton}
-          placeholder={t('searchRecipe')}
-          value={searchString}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleSearchChange(e.target.value)}
-          className="recipe-search"
-        />
-      </>
-    </ShellHeader>
-  );
-
-  const mobileFilterDialog = (
-    <Dialog isOpen={filterIsOpen} onClose={() => setFilterIsOpen(false)} title={t('filter')}>
-      <DialogBody className="mobile">
-        <div className="sort-filter">{sortAndFilter}</div>
-      </DialogBody>
-      <DialogFooter
-        actions={
-          <Button
-            text={t('ok')}
-            intent="success"
-            size="large"
-            onClick={() => setFilterIsOpen(false)}
-          />
-        }
-      />
-    </Dialog>
-  );
+  const listRef = useRef<HTMLDivElement>(null);
+  const [scrollMargin, setScrollMargin] = useState(0);
+  useLayoutEffect(() => {
+    const top = listRef.current ? listRef.current.getBoundingClientRect().top + window.scrollY : 0;
+    setScrollMargin(top);
+  });
+  const virtualizer = useWindowVirtualizer({
+    count: recipesToShow.length,
+    estimateSize: () => (mobile ? 196 : 151),
+    overscan: 5,
+    scrollMargin,
+    getItemKey: (index) => recipesToShow[index].id,
+  });
 
   if (typeof sortingOrder.sortValue === 'undefined') {
     setSortingOrder(defaultSortOrder);
@@ -383,39 +274,108 @@ export default function RecipeList() {
 
   return (
     <>
-      {mobile && mobileHeader}
-      {mobile && mobileFilterDialog}
-      {!mobile && sideMenu}
+      {mobile ? (
+        <ShellHeader>
+          <Indicator disabled={!filterActive} size={8} offset={6}>
+            <ActionIcon
+              className="open-filter"
+              variant="subtle"
+              color={filterActive ? 'blue' : 'gray'}
+              size="lg"
+              aria-label={t('filter')}
+              onClick={() => {
+                window.scrollTo(0, 0);
+                openFilter();
+              }}
+            >
+              <IconFilter size={22} />
+            </ActionIcon>
+          </Indicator>
+          {search}
+        </ShellHeader>
+      ) : (
+        <ShellNavbar>
+          <Stack gap="sm">
+            {search}
+            {sortAndFilter}
+            <Tooltip
+              label={hasWriteAccess ? t('tooltipOffline') : t('tooltipNoWrite')}
+              disabled={canAdd}
+            >
+              <Button
+                component={Link}
+                to="/recipes/new"
+                className="add-recipe"
+                fullWidth
+                justify="flex-start"
+                leftSection={<IconPlus size={18} />}
+                data-disabled={!canAdd || undefined}
+                onClick={(e) => {
+                  if (!canAdd) e.preventDefault();
+                }}
+              >
+                {t('newRecipe')}
+              </Button>
+            </Tooltip>
+          </Stack>
+        </ShellNavbar>
+      )}
+      <Drawer
+        opened={mobile && filterIsOpen}
+        onClose={closeFilter}
+        position="bottom"
+        styles={{ content: { height: 'auto', maxHeight: '90dvh' } }}
+        title={t('filter')}
+        className="filter-drawer"
+      >
+        <Stack gap="md" pb="md">
+          {sortAndFilter}
+          <Button color="green" size="md" onClick={closeFilter}>
+            {t('ok')}
+          </Button>
+        </Stack>
+      </Drawer>
       <div className="main-content">
         {isNotificationAvailable() && <AskForNotifications />}
         {recipes.length === 0 && recipesToShow.length === 0 && (
-          <H3 className="error">{t('noRecipes')}</H3>
+          <Title order={3} className={classes.empty}>
+            {t('noRecipes')}
+          </Title>
         )}
         {recipes.length > 0 && recipesToShow.length === 0 && (
-          <H3 className="error">{t('noRecipesMatching')}</H3>
+          <Title order={3} className={classes.empty}>
+            {t('noRecipesMatching')}
+          </Title>
         )}
-        <List
-          scrollElement="window"
-          rowCount={recipesToShow.length}
-          rowHeight={(mobile ? 175 : 150) + 20}
-          // compensate for sidebar in desktop
-          width={mobile ? windowWidth - 40 : Math.min(windowWidth, 1200) - 280}
-          rowRenderer={({ index, style }) => (
-            <RecipeListItem
-              recipe={recipesToShow[index]}
-              style={style}
-              key={recipesToShow[index].id}
-            />
-          )}
-        />
+        <div ref={listRef} className={classes.list} style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((row) => (
+            <div
+              key={row.key}
+              data-index={row.index}
+              ref={virtualizer.measureElement}
+              className={classes.row}
+              style={{ transform: `translateY(${row.start - scrollMargin}px)` }}
+            >
+              <RecipeListItem recipe={recipesToShow[row.index]} />
+            </div>
+          ))}
+        </div>
       </div>
-      {mobile && online && hasWriteAccess && (
-        <Link
-          to="/recipes/new"
-          className={classNames('fab-add', Classes.BUTTON, Classes.INTENT_SUCCESS)}
-        >
-          <Icon icon="plus" size={55} />
-        </Link>
+      {mobile && canAdd && !filterIsOpen && (
+        <Affix position={{ bottom: 24, right: 24 }}>
+          <ActionIcon
+            component={Link}
+            to="/recipes/new"
+            className="fab-add"
+            color="green"
+            size={60}
+            radius="xl"
+            aria-label={t('newRecipe')}
+            style={{ boxShadow: 'var(--mantine-shadow-lg)' }}
+          >
+            <IconPlus size={36} />
+          </ActionIcon>
+        </Affix>
       )}
     </>
   );
