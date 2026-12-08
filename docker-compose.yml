@@ -77,12 +77,30 @@ services:
     networks:
       - rezeptbuch
 
+  # The next UI, served on beta.* hosts; deployed from `integration/mantine` via `deploy.sh <sha> beta`.
+  ui-beta:
+    image: ghcr.io/nik-sch/rezeptbuch-ui:${BETA_TAG:-main}
+    restart: always
+    depends_on:
+      - api
+    env_file:
+      - ui/.env
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost/"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    networks:
+      - rezeptbuch
+
   rezeptbuch:
     image: ghcr.io/nik-sch/rezeptbuch-proxy:${TAG:-main}
     container_name: rezeptbuch
     restart: always
     depends_on:
       - ui
+      - ui-beta
     networks:
       - rezeptbuch
       - system-proxy_default
