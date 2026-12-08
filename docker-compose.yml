@@ -77,7 +77,7 @@ services:
     networks:
       - rezeptbuch
 
-  # The next UI, served on beta.* hosts; deployed from the `mantine` branch via `deploy.sh <sha> beta`.
+  # The next UI, served on beta.* hosts; deployed from `integration/mantine` via `deploy.sh <sha> beta`.
   ui-beta:
     image: ghcr.io/nik-sch/rezeptbuch-ui:${BETA_TAG:-main}
     restart: always

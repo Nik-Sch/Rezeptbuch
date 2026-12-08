@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, mantine]
+    branches: [main, 'integration/**']
   pull_request:
 
 jobs:
@@ -178,9 +178,9 @@ jobs:
           # The server's authorized_keys pins this key to deploy.sh; the sha is its only input.
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$TARGET" "${{ github.sha }}"
 
-  # The `mantine` branch is served on beta.* hosts: only the ui image, deployed as ui-beta.
+  # `integration/mantine` is served on beta.* hosts: only the ui image, deployed as ui-beta.
   beta-image:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/mantine'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/integration/mantine'
     needs: [ui, e2e, python-api]
     runs-on: ubuntu-latest
     permissions:

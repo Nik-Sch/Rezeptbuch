@@ -7,14 +7,14 @@ Every push to `main` that passes CI does the following:
    unless the healthchecks pass. It then deletes every image tag of this stack except the current and previous one.
 
 ## Beta channel
-While the next UI is built on the `mantine` branch, it is served on `beta.<host>` next to the stable UI. Both use the same api, db and redis; logins are per host.
+While the next UI is built on `integration/mantine`, it is served on `beta.<host>` next to the stable UI. Both use the same api, db and redis; logins are per host.
 - The proxy sends hosts starting with `beta.` to the `ui-beta` service and everything else to `ui`. `/api/` goes to the api for both.
-- Every green push to `mantine` builds only the `ui` image (`:<sha>` and `:beta`). `beta-deploy` then sends `<sha> beta` over the same key.
+- Every green push to `integration/mantine` builds only the `ui` image (`:<sha>` and `:beta`). `beta-deploy` then sends `<sha> beta` over the same key.
 - `deploy.sh <sha> beta` updates only `ui-beta` (no git sync) and stores the tag in `.deployed-beta-tag`. A normal deploy reuses that tag, so it doesn't reset `ui-beta` to `:main`.
 
 One-time setup:
-- The `mantine` branch is protected so that only the maintainer can push or merge into it. This has to be in place **before** the next step, because anything merged there gets the deploy key.
-- The `production` environment allows deployments from `main` and `mantine`.
+- A ruleset protects `integration/*` so that only the maintainer can push or merge into it. This has to be in place **before** the next step, because anything merged there can use the deploy key.
+- The `production` environment allows deployments from `main` and `integration/*`. Of those, only `integration/mantine` has a deploy job.
 - DNS, plus a route and TLS certificate in the host proxy, for `beta.<host>` → the `rezeptbuch` container.
 
 ## One-time setup
