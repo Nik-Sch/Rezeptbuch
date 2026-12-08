@@ -6,29 +6,37 @@
     width: calc(100vw - 20px);
     margin: 10px;
     .crop-area {
-      height: 45vh;
+      --crop-height: 45vh;
     }
   }
   .crop-area {
-    position: relative;
-    height: 50vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    --crop-height: 50vh;
+    box-sizing: border-box;
+    height: var(--crop-height);
     border-radius: 4px;
-    overflow: hidden;
     background: bp.$dark-gray1;
+    // room for the corner handles
+    padding: 12px;
+  }
+  .ReactCrop {
+    // the children's max-height inherits this
+    max-height: calc(var(--crop-height) - 24px);
+    &.hidden {
+      display: none;
+    }
+  }
+  .ReactCrop__child-wrapper > canvas {
+    display: block;
+    max-width: 100%;
+    max-height: inherit;
   }
   .crop-controls {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 8px;
-    margin: 12px 0;
-  }
-  .#{bp.$bp-ns}-form-group.#{bp.$bp-ns}-inline label {
-    min-width: 90px;
-  }
-  .#{bp.$bp-ns}-form-group .#{bp.$bp-ns}-form-content {
-    flex: 1;
-    padding: 0 12px;
+    margin-top: 12px;
   }
 }

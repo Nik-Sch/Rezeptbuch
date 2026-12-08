@@ -28,7 +28,7 @@ def _save(folder: Path, orientation: int | None = None):
     image.save(folder / IMAGE, exif=exif)
 
 
-def _crop(client, folder: Path, **area: float) -> Image.Image:
+def _crop(client, folder: Path, **area: float | int) -> Image.Image:
     res = client.post(f"/images/{IMAGE}/crop", json=FULL | area)
     assert res.status_code == 201, res.get_json()
     return Image.open(folder / res.get_json()["name"]).convert("RGB")
@@ -58,13 +58,16 @@ def test_crop_follows_exif_orientation(client, login, folder):
     assert _close(out.getpixel((10, 10)), RED)
 
 
-def test_crop_rotates_clockwise(client, login, folder):
+@pytest.mark.parametrize(
+    ("rotation", "top", "bottom"), [(90, RED, BLUE), (270, BLUE, RED)]
+)
+def test_crop_rotates_clockwise(client, login, folder, rotation, top, bottom):
     login("alice")
     _save(folder)
-    out = _crop(client, folder, rotation=90)
+    out = _crop(client, folder, rotation=rotation)
     assert out.size == (20, 40)
-    assert _close(out.getpixel((10, 5)), RED)
-    assert _close(out.getpixel((10, 35)), BLUE)
+    assert _close(out.getpixel((10, 5)), top)
+    assert _close(out.getpixel((10, 35)), bottom)
 
 
 @pytest.mark.parametrize(
@@ -73,7 +76,8 @@ def test_crop_rotates_clockwise(client, login, folder):
         {"x": 0.6, "width": 0.5},
         {"width": 0},
         {"x": -0.1},
-        {"rotation": 400},
+        {"rotation": 45},
+        {"rotation": "90"},
         {"width": "1"},
     ],
 )

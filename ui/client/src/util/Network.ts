@@ -209,7 +209,7 @@ export interface ICropArea {
   y: number;
   width: number;
   height: number;
-  rotation: number;
+  rotation: 0 | 90 | 180 | 270;
 }
 
 export interface IUploadCallbacks {
@@ -322,7 +322,7 @@ class Recipes {
     return result.status === 200;
   }
 
-  /** Stores a cropped copy; area is in fractions of the image rotated clockwise by rotation. */
+  /** Stores a cropped copy; area is in fractions of the image rotated clockwise by rotation degrees. */
   public async cropImage(image: string, area: ICropArea): Promise<string | undefined> {
     const headers = getHeaders();
     headers.append('Content-Type', 'application/json');

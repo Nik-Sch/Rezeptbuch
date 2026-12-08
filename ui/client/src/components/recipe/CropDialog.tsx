@@ -1,25 +1,23 @@
-import { useRef, useState } from 'react';
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  FormGroup,
-  SegmentedControl,
-  Slider,
-} from '@blueprintjs/core';
-import Cropper, { Area, Point } from 'react-easy-crop';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Dialog, DialogBody, DialogFooter, Spinner } from '@blueprintjs/core';
+import ReactCrop, { PercentCrop } from 'react-image-crop';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { imageUrl } from '../helpers/Image';
 import { useMobile } from '../helpers/CustomHooks';
 import { AppToasterTop } from '../../util/toaster';
-import recipesHandler from '../../util/Network';
+import recipesHandler, { ICropArea } from '../../util/Network';
 
+import 'react-image-crop/dist/ReactCrop.css';
 import './CropDialog.scss';
 
 const PREVIEW_SIZE = 2000;
-const ASPECTS: Record<string, number> = { '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4 };
+const FULL: PercentCrop = { unit: '%', x: 0, y: 0, width: 100, height: 100 };
+
+/** The same area on the image turned a quarter clockwise. */
+function turnRight({ x, y, width, height }: PercentCrop): PercentCrop {
+  return { unit: '%', x: 100 - y - height, y: x, width: height, height: width };
+}
 
 interface ICropDialogProps {
   image: string;
@@ -31,34 +29,53 @@ interface ICropDialogProps {
 export function CropDialog(props: ICropDialogProps) {
   const [t] = useTranslation();
   const mobile = useMobile();
-  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
+  const [preview, setPreview] = useState<HTMLImageElement>();
   const [quarterTurns, setQuarterTurns] = useState(0);
-  const [straighten, setStraighten] = useState(0);
-  const [aspectKey, setAspectKey] = useState('original');
-  const [mediaAspect, setMediaAspect] = useState<number>();
+  // percent of the rotated image
+  const [crop, setCrop] = useState<PercentCrop>(FULL);
   const [saving, setSaving] = useState(false);
-  // the cropper measures its container, which is scaled while the dialog opens
-  const [opened, setOpened] = useState(false);
-  // percent of the rotated image's bounding box
-  const area = useRef<Area>(undefined);
+  const canvas = useRef<HTMLCanvasElement>(null);
 
-  const rotation = quarterTurns * 90 + straighten;
-  const original = mediaAspect ?? 1;
-  const aspect = ASPECTS[aspectKey] ?? (quarterTurns % 2 ? 1 / original : original);
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setPreview(img);
+    img.onerror = () => AppToasterTop.show({ message: t('cropFailed'), intent: 'danger' });
+    img.src = imageUrl(props.image, PREVIEW_SIZE);
+  }, [props.image, t]);
 
-  const apply = async () => {
-    if (!area.current) {
+  // the rotated preview, which the crop percentages refer to
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d');
+    if (!preview || !ctx) {
       return;
     }
-    const { x, y, width, height } = area.current;
+    const { naturalWidth: w, naturalHeight: h } = preview;
+    const sideways = quarterTurns % 2 === 1;
+    ctx.canvas.width = sideways ? h : w;
+    ctx.canvas.height = sideways ? w : h;
+    ctx.translate(ctx.canvas.width / 2, ctx.canvas.height / 2);
+    ctx.rotate((quarterTurns * Math.PI) / 2);
+    ctx.drawImage(preview, -w / 2, -h / 2);
+  }, [preview, quarterTurns]);
+
+  const turn = (turns: number) => {
+    setQuarterTurns((q) => (q + turns) % 4);
+    setCrop((c) => {
+      for (let i = 0; i < turns; i++) {
+        c = turnRight(c);
+      }
+      return c;
+    });
+  };
+
+  const apply = async () => {
     setSaving(true);
     const name = await recipesHandler.cropImage(props.image, {
-      x: x / 100,
-      y: y / 100,
-      width: Math.min(width, 100 - x) / 100,
-      height: Math.min(height, 100 - y) / 100,
-      rotation,
+      x: crop.x / 100,
+      y: crop.y / 100,
+      width: Math.min(crop.width, 100 - crop.x) / 100,
+      height: Math.min(crop.height, 100 - crop.y) / 100,
+      rotation: (quarterTurns * 90) as ICropArea['rotation'],
     });
     setSaving(false);
     if (name) {
@@ -73,73 +90,37 @@ export function CropDialog(props: ICropDialogProps) {
       isOpen={true}
       title={t('cropImage')}
       onClose={props.onClose}
-      onOpened={() => setOpened(true)}
       className={classNames('crop-dialog', { mobile })}
     >
       <DialogBody>
         <div className="crop-area">
-          {opened && (
-            <Cropper
-              image={imageUrl(props.image, PREVIEW_SIZE)}
-              crop={crop}
-              zoom={zoom}
-              rotation={rotation}
-              aspect={aspect}
-              onCropChange={setCrop}
-              onZoomChange={setZoom}
-              onCropComplete={(percent) => (area.current = percent)}
-              onMediaLoaded={(media) => setMediaAspect(media.naturalWidth / media.naturalHeight)}
-            />
-          )}
+          {!preview && <Spinner />}
+          <ReactCrop
+            className={classNames({ hidden: !preview })}
+            crop={crop}
+            onChange={(_, percent) => setCrop(percent)}
+            keepSelection
+            ruleOfThirds
+          >
+            <canvas ref={canvas} />
+          </ReactCrop>
         </div>
         <div className="crop-controls">
-          <SegmentedControl
-            size="small"
-            value={aspectKey}
-            onValueChange={setAspectKey}
-            options={[
-              { label: t('aspectOriginal'), value: 'original' },
-              ...Object.keys(ASPECTS).map((key) => ({ label: key, value: key })),
-            ]}
+          <Button
+            variant="minimal"
+            icon="image-rotate-left"
+            title={t('rotateLeft')}
+            aria-label={t('rotateLeft')}
+            onClick={() => turn(3)}
           />
-          <div>
-            <Button
-              variant="minimal"
-              icon="image-rotate-left"
-              title={t('rotateLeft')}
-              aria-label={t('rotateLeft')}
-              onClick={() => setQuarterTurns((q) => (q + 3) % 4)}
-            />
-            <Button
-              variant="minimal"
-              icon="image-rotate-right"
-              title={t('rotateRight')}
-              aria-label={t('rotateRight')}
-              onClick={() => setQuarterTurns((q) => (q + 1) % 4)}
-            />
-          </div>
+          <Button
+            variant="minimal"
+            icon="image-rotate-right"
+            title={t('rotateRight')}
+            aria-label={t('rotateRight')}
+            onClick={() => turn(1)}
+          />
         </div>
-        <FormGroup label={t('zoom')} inline>
-          <Slider
-            min={1}
-            max={3}
-            stepSize={0.01}
-            labelRenderer={false}
-            value={zoom}
-            onChange={setZoom}
-          />
-        </FormGroup>
-        <FormGroup label={t('straighten')} inline>
-          <Slider
-            min={-45}
-            max={45}
-            stepSize={1}
-            labelStepSize={45}
-            labelRenderer={(value) => `${value}°`}
-            value={straighten}
-            onChange={setStraighten}
-          />
-        </FormGroup>
       </DialogBody>
       <DialogFooter
         actions={
@@ -149,6 +130,7 @@ export function CropDialog(props: ICropDialogProps) {
               intent="primary"
               text={t('apply')}
               loading={saving}
+              disabled={!preview || !crop.width || !crop.height}
               onClick={() => void apply()}
             />
           </>

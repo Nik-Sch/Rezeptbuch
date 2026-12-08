@@ -13,6 +13,12 @@ from rezeptbuch.responses import respond
 
 bp = Blueprint("images", __name__)
 
+_CLOCKWISE = {
+    90: Image.Transpose.ROTATE_270,
+    180: Image.Transpose.ROTATE_180,
+    270: Image.Transpose.ROTATE_90,
+}
+
 
 @bp.post("/images")
 @auth.writeAccess
@@ -42,13 +48,8 @@ def crop(name: str) -> ResponseReturnValue:
     try:
         # browsers show the image turned by its exif orientation; the crop refers to that
         image = ImageOps.exif_transpose(Image.open(images.IMAGE_FOLDER + name))
-        if area.rotation % 360:
-            image = image.convert("RGB").rotate(
-                -area.rotation,
-                resample=Image.Resampling.BICUBIC,
-                expand=True,
-                fillcolor="white",
-            )
+        if area.rotation:
+            image = image.transpose(_CLOCKWISE[area.rotation])
         width, height = image.size
         box = (
             round(area.x * width),

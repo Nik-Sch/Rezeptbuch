@@ -66,21 +66,31 @@ test.describe('recipe images', () => {
 
     await page.locator('.strip-crop').click();
     const dialog = page.locator('.crop-dialog');
-    await expect(dialog.locator('.reactEasyCrop_Image')).toBeVisible();
-    await dialog.getByText('1:1', { exact: true }).click();
+    const preview = dialog.locator('.ReactCrop canvas');
+    await expect(preview).toBeVisible();
     await dialog.getByRole('button', { name: 'Rotate right' }).click();
+    // drag the bottom-right corner up to half the (now portrait) image's height
+    const box = (await preview.boundingBox())!;
+    expect(box.height).toBeGreaterThan(box.width);
+    const handle = (await dialog.locator('.ReactCrop__drag-handle.ord-se').boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width, box.y + box.height / 2, { steps: 5 });
+    await page.mouse.up();
     await dialog.getByRole('button', { name: 'Apply' }).click();
     await expect(dialog).toBeHidden();
 
     await expect.poll(async () => (await stripImages(page))[0]).not.toBe(original);
     const [cropped] = await stripImages(page);
-    const size = await page.evaluate(async (src) => {
+    const [width, height] = await page.evaluate(async (src) => {
       const img = new Image();
       img.src = src;
       await img.decode();
       return [img.naturalWidth, img.naturalHeight];
     }, `/api/images/${cropped}`);
-    expect(size[0]).toBe(size[1]);
+    // upload.png is 240×160: turned to 160×240, then its top half
+    expect(width).toBeCloseTo(160, -1);
+    expect(height).toBeCloseTo(120, -1);
   });
 
   test('rejects non-image files with a toast', async ({ page }) => {

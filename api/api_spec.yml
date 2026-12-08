@@ -407,7 +407,8 @@ paths:
       description: >
         Store a rotated and cropped copy of an image as a new image; the original stays.
         The image is first turned by its exif orientation, then rotated clockwise by
-        rotation degrees, then cropped to the rect given as fractions of that result.
+        rotation degrees (quarter turns only), then cropped to the rect given as
+        fractions of that result.
       requestBody:
         required: true
         content:
@@ -1031,7 +1032,8 @@ components:
       - text
       type: object
     CropIn:
-      description: Crop rect as fractions of the image after it is rotated clockwise by rotation.
+      description: Crop rect as fractions of the image after it is rotated clockwise by rotation
+        degrees.
       properties:
         x:
           maximum: 1
@@ -1051,9 +1053,12 @@ components:
           type: number
         rotation:
           default: 0
-          maximum: 360
-          minimum: -360
-          type: number
+          enum:
+          - 0
+          - 90
+          - 180
+          - 270
+          type: integer
       required:
       - x
       - y

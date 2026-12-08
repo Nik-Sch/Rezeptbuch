@@ -103,13 +103,13 @@ Fraction = Annotated[StrictFloat, Field(ge=0, le=1)]
 
 
 class CropIn(BaseModel):
-    """Crop rect as fractions of the image after it is rotated clockwise by rotation."""
+    """Crop rect as fractions of the image after it is rotated clockwise by rotation degrees."""
 
     x: Fraction
     y: Fraction
     width: Annotated[StrictFloat, Field(gt=0, le=1)]
     height: Annotated[StrictFloat, Field(gt=0, le=1)]
-    rotation: Annotated[StrictFloat, Field(ge=-360, le=360)] = 0
+    rotation: Literal[0, 90, 180, 270] = 0
 
     @model_validator(mode="after")
     def _inside(self) -> "CropIn":
