@@ -68,6 +68,9 @@
     .strip-remove {
       right: 2px;
     }
+    .strip-crop {
+      left: 2px;
+    }
   }
   &.editable .strip-thumbnail img {
     cursor: grab;
@@ -110,4 +113,8 @@
 .image-hint {
   margin-top: 4px;
   text-align: start;
+}
+
+.editing > img.main-image {
+  cursor: pointer;
 }

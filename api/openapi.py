@@ -18,6 +18,7 @@ REQUESTS: list[type[BaseModel]] = [
     payloads.CommentIn,
     payloads.CommentUpdate,
     payloads.CategoryIn,
+    payloads.CropIn,
     payloads.ShoppingListItem,
     payloads.Visit,
     payloads.AdminUserPatch,

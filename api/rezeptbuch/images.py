@@ -1,3 +1,5 @@
+import hashlib
+import io
 import os
 from collections.abc import Iterable
 from typing import IO
@@ -5,6 +7,7 @@ from typing import IO
 from PIL import Image
 
 from rezeptbuch import clients, db
+from rezeptbuch.config import IMAGE_UPLOADER_TTL_SECONDS
 from rezeptbuch.log import getLogger
 from rezeptbuch.models import CurrentUser
 from rezeptbuch.payloads import isValidImageName
@@ -25,6 +28,22 @@ def saveJpeg(image: Image.Image, target: str | IO[bytes]):
     except (ValueError, OSError) as e:
         logger.error(e)
         image.save(target, format="JPEG")
+
+
+def store(user: CurrentUser, image: Image.Image, name: str | None = None) -> str:
+    """Saves the image, named by its jpeg's content hash unless given a name."""
+    output = io.BytesIO()
+    saveJpeg(image, output)
+    data = output.getvalue()
+    name = name or hashlib.sha256(data).hexdigest() + ".jpg"
+    with open(IMAGE_FOLDER + name, "wb") as file:
+        file.write(data)
+    # lets the uploader delete it before it is saved in a recipe
+    pipe = clients.security.pipeline()
+    pipe.hset(IMAGE_UPLOADERS_HASH, name, user.user)
+    pipe.hexpire(IMAGE_UPLOADERS_HASH, IMAGE_UPLOADER_TTL_SECONDS, name)
+    pipe.execute()
+    return name
 
 
 def isUnused(user: CurrentUser, name: str) -> bool:

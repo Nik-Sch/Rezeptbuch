@@ -12,8 +12,9 @@ interface IImageStripProps {
   images: string[];
   /** view mode: open the image */
   onImageClick?: (index: number) => void;
-  /** edit mode: drag to reorder (first = main), remove and add */
+  /** edit mode: drag to reorder (first = main), crop, remove and add */
   setImages?: (images: string[]) => void;
+  onCrop?: (image: string) => void;
   onAddFiles?: React.ChangeEventHandler<HTMLInputElement>;
   canAdd?: boolean;
 }
@@ -74,6 +75,16 @@ export function ImageStrip(props: IImageStripProps) {
                     {...dragProvided.dragHandleProps}
                   >
                     <MyImage image={image} size={THUMBNAIL_SIZE} fallback={false} />
+                    {props.onCrop && (
+                      <Button
+                        className="strip-action strip-crop"
+                        size="small"
+                        icon="crop"
+                        title={t('cropImage')}
+                        aria-label={t('cropImage')}
+                        onClick={() => props.onCrop?.(image)}
+                      />
+                    )}
                     <Button
                       className="strip-action strip-remove"
                       size="small"
