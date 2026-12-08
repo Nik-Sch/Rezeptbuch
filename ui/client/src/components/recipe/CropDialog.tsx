@@ -5,7 +5,7 @@ import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { imageUrl } from '../helpers/Image';
 import { useMobile } from '../helpers/CustomHooks';
-import { AppToasterTop } from '../../util/toaster';
+import { notify } from '../../util/notify';
 import recipesHandler, { ICropArea } from '../../util/Network';
 
 import 'react-image-crop/dist/ReactCrop.css';
@@ -39,7 +39,7 @@ export function CropDialog(props: ICropDialogProps) {
   useEffect(() => {
     const img = new Image();
     img.onload = () => setPreview(img);
-    img.onerror = () => AppToasterTop.show({ message: t('cropFailed'), intent: 'danger' });
+    img.onerror = () => notify({ message: t('cropFailed'), intent: 'danger' });
     img.src = imageUrl(props.image, PREVIEW_SIZE);
   }, [props.image, t]);
 
@@ -81,7 +81,7 @@ export function CropDialog(props: ICropDialogProps) {
     if (name) {
       props.onCropped(name);
     } else {
-      AppToasterTop.show({ message: t('cropFailed'), intent: 'danger' });
+      notify({ message: t('cropFailed'), intent: 'danger' });
     }
   };
 

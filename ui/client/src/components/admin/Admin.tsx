@@ -33,7 +33,7 @@ import {
   IAdminUniqueRecipe,
   IAdminUser,
 } from '../../util/Network';
-import { AppToasterTop } from '../../util/toaster';
+import { notify } from '../../util/notify';
 import { useMobile } from '../helpers/CustomHooks';
 import MobileHeader from '../MobileHeader';
 import SideMenu, { INavigationLink } from '../SideMenu';
@@ -76,7 +76,7 @@ function useAdminData<T>(path: string): [T | undefined, () => void, boolean] {
 }
 
 function showResult(ok: boolean, message: string) {
-  AppToasterTop.show({ message, intent: ok ? 'success' : 'danger' });
+  notify({ message, intent: ok ? 'success' : 'danger' });
 }
 
 function DeleteButton(props: { blockedReason?: string; onClick: () => void }) {

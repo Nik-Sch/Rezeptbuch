@@ -3,7 +3,7 @@ import { Icon, Classes, Button, Dialog, H5, DialogBody, DialogFooter } from '@bl
 import { useState } from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
-import { AppToasterTop } from '../../util/toaster';
+import { notify } from '../../util/notify';
 import i18n from '../../util/i18n';
 import {
   getUniqueRecipeLink,
@@ -21,10 +21,10 @@ export async function shareLink(link?: string) {
     });
   } else if ('clipboard' in navigator) {
     await (navigator as Navigator).clipboard.writeText(shareLink);
-    AppToasterTop.show({ message: i18n.t('linkCopied') });
+    notify({ message: i18n.t('linkCopied') });
     return;
   } else {
-    AppToasterTop.show({ message: i18n.t('linkDidntCopied'), intent: 'warning' });
+    notify({ message: i18n.t('linkDidntCopied'), intent: 'warning' });
   }
 }
 
@@ -76,7 +76,7 @@ export default function ShareButton(props: {
                   void (async () => {
                     const link = await getUniqueRecipeLink(props.recipe ?? emptyRecipe);
                     if (typeof link === 'undefined') {
-                      AppToasterTop.show({ message: t('uniqueLinkError'), intent: 'danger' });
+                      notify({ message: t('uniqueLinkError'), intent: 'danger' });
                     } else {
                       await shareLink(link);
                     }

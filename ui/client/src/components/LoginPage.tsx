@@ -20,7 +20,7 @@ import './LoginPage.scss';
 import { loginToRecipes, createAccount, getUserInfo } from '../util/Network';
 import classNames from 'classnames';
 import { CSSTransition, TransitionGroup } from 'react-transition-group';
-import { AppToasterTop } from '../util/toaster';
+import { notify } from '../util/notify';
 import { useEffect } from 'react';
 import SideMenu from './SideMenu';
 
@@ -89,21 +89,21 @@ export default function LoginPage(
         setIsSubmitting(true);
         const created = await createAccount(details.username, details.password);
         if (created === true) {
-          AppToasterTop.show({ message: t('accountCreated'), intent: 'success' });
+          notify({ message: t('accountCreated'), intent: 'success' });
           const success = await loginToRecipes(details.username, details.password);
           if (success) {
             props.setAuthenticated(true);
             void navigate(from, { replace: true });
           } else {
-            AppToasterTop.show({ message: t('accountError'), intent: 'danger' });
+            notify({ message: t('accountError'), intent: 'danger' });
           }
         } else if (typeof created === 'string') {
-          AppToasterTop.show({
+          notify({
             message: t('accountErrorServer', { message: created }),
             intent: 'warning',
           });
         } else {
-          AppToasterTop.show({ message: t('accountError'), intent: 'warning' });
+          notify({ message: t('accountError'), intent: 'warning' });
         }
       }
       setIsSubmitting(false);
