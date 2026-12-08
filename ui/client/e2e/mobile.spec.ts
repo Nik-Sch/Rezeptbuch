@@ -1,8 +1,7 @@
 import { test, expect } from './test';
 import { AUTH_FILE, IMAGED_RECIPE_TITLE, SEED_LIST_KEY, SEED_LIST_NAME } from './fixtures';
 
-// Runs under the `mobile` Playwright project (390x844), exercising the mobile
-// layout (MobileHeader + drawer) rather than the desktop SideMenu.
+// Runs under the `mobile` Playwright project (390x1100): the header + drawer layout.
 
 test.describe('mobile - public', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
