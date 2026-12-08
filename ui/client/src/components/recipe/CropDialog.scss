@@ -26,6 +26,12 @@
     max-height: calc(var(--crop-height) - 24px);
     // drawing a new box isn't offered, only moving/resizing the existing one
     cursor: default;
+    .ReactCrop__crop-selection {
+      cursor: grab;
+    }
+    &.ReactCrop--active .ReactCrop__crop-selection {
+      cursor: grabbing;
+    }
     &.hidden {
       display: none;
     }
