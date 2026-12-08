@@ -24,7 +24,6 @@ import './RecipeList.scss';
 import classNames from 'classnames';
 import { Link } from 'react-router-dom';
 import { IDarkThemeProps } from '../../App';
-import BetaBanner from '../BetaBanner';
 import AskForNotifications from '../AskForNotifications';
 import { isNotificationAvailable, registerSW } from '../../serviceWorkerRegistration';
 import {
@@ -394,7 +393,6 @@ export default function RecipeList(props: IDarkThemeProps) {
       <div className="body">
         {!mobile && sideMenu}
         <div className="main-content">
-          <BetaBanner />
           {isNotificationAvailable() && <AskForNotifications />}
           {recipes.length === 0 && recipesToShow.length === 0 && (
             <H3 className="error">{t('noRecipes')}</H3>

@@ -11,7 +11,6 @@ While the next UI is built on the `mantine` branch, it is served on `beta.<host>
 - The proxy sends hosts starting with `beta.` to the `ui-beta` service and everything else to `ui`. `/api/` goes to the api for both.
 - Every green push to `mantine` builds only the `ui` image (`:<sha>` and `:beta`). `beta-deploy` then sends `<sha> beta` over the same key.
 - `deploy.sh <sha> beta` updates only `ui-beta` (no git sync) and stores the tag in `.deployed-beta-tag`. A normal deploy reuses that tag, so it doesn't reset `ui-beta` to `:main`.
-- The stable UI shows a dismissible "try the new design" banner and a menu link to the same page on `beta.<host>`. Both are hidden on `localhost`, IPs and `beta.*`.
 
 One-time setup:
 - The `mantine` branch is protected so that only the maintainer can push or merge into it. This has to be in place **before** the next step, because anything merged there gets the deploy key.

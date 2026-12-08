@@ -10,7 +10,6 @@ import { IDarkThemeProps } from '../App';
 import LogoutButton from './helpers/LogoutButton';
 import { getUserInfo } from '../util/Network';
 import { AppVersion } from './helpers/AppVersion';
-import { BetaLink } from './BetaBanner';
 import { INavigationLink, NavigationLinks } from './SideMenu';
 
 function NavigationIcon(props: { isOpen: boolean; onClick?: () => void }) {
@@ -71,7 +70,6 @@ export default function MobileHeader(props: IHeaderProps) {
               <Divider />
               <div className="navigation">
                 <NavigationLinks navigationLinks={props.navigationLinks} />
-                <BetaLink />
               </div>
             </>
           )}
