@@ -91,6 +91,9 @@ function App() {
   // Blueprint components follow the body class until they are all migrated
   useEffect(() => {
     document.body.classList.toggle(Classes.DARK, darkTheme);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', darkTheme ? '#404854' : '#ffffff');
   }, [darkTheme]);
 
   const [authenticated, setAuthenticated] = useState(typeof getUserInfo() !== 'undefined');
@@ -180,7 +183,6 @@ function App() {
     <div className={mobile ? 'mobile' : ''}>
       <Helmet>
         <meta name="color-scheme" content={darkTheme ? 'dark' : 'light'} />
-        <meta name="theme-color" content={darkTheme ? '#404854' : '#ffffff'} />
       </Helmet>
       <BlueprintProvider>
         <RouterProvider router={router} />

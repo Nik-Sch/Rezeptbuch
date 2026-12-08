@@ -1,4 +1,4 @@
-import { createTheme, CSSVariablesResolver, MantineColorsTuple } from '@mantine/core';
+import { createTheme, CSSVariablesResolver, MantineColorsTuple, Notification } from '@mantine/core';
 
 // Palettes built around the Blueprint colours the app has always used (shade 6 = Blueprint *3).
 const blue: MantineColorsTuple = [
@@ -62,17 +62,18 @@ const gray: MantineColorsTuple = [
   '#5f6b7c',
   '#404854',
 ];
+// Mantine uses dark[7] for the body and dark[6] for surfaces (cards, notifications, inputs)
 const dark: MantineColorsTuple = [
   '#f6f7f9',
   '#d3d8de',
   '#abb3bf',
   '#8f99a8',
   '#5f6b7c',
+  '#4a525e',
   '#404854',
   '#383e47',
   '#2f343c',
   '#252a31',
-  '#1c2127',
 ];
 
 export const titleFont = "'Montserrat Alternates', sans-serif";
@@ -88,6 +89,10 @@ export const theme = createTheme({
   headings: { fontFamily: "'Ubuntu', sans-serif" },
   defaultRadius: 'sm',
   other: { titleFont },
+  components: {
+    // a white card on the near-white body needs an edge
+    Notification: Notification.extend({ defaultProps: { withBorder: true } }),
+  },
 });
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({

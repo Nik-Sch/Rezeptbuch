@@ -2,18 +2,29 @@ import { Progress } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import { notify } from '../../util/notify';
+import i18n from '../../util/i18n';
 import recipesHandler from '../../util/Network';
 
 export const MAX_RECIPE_IMAGES = 10; // keep in sync with api/app.py
 
 function renderProgress(progress: number, failure?: boolean) {
   const done = progress >= 1 && typeof failure !== 'undefined';
-  const color = !done ? 'blue' : failure ? 'red' : 'green';
+  if (!done) {
+    return {
+      title: i18n.t('imagesUploading'),
+      message: <Progress value={progress * 100} mt={4} />,
+      loading: true,
+      autoClose: false,
+      withCloseButton: false,
+    } as const;
+  }
   return {
-    message: <Progress color={color} value={progress * 100} striped={!done} animated={!done} />,
-    color,
-    autoClose: done ? 2000 : false,
-    withCloseButton: done,
+    title: undefined,
+    message: i18n.t(failure ? 'imagesUploadFailed' : 'imagesUploaded'),
+    color: failure ? 'red' : 'green',
+    loading: false,
+    autoClose: failure ? 5000 : 2000,
+    withCloseButton: true,
   } as const;
 }
 
