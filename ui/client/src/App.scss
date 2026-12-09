@@ -4,7 +4,7 @@ body,
 .#{bp.$bp-ns}-button,
 .#{bp.$bp-ns}-input,
 .#{bp.$bp-ns}-input-ghost {
-  font-family: 'Ubuntu', sans-serif;
+  font-family: var(--mantine-font-family);
 }
 body {
   background-color: var(--mantine-color-body);

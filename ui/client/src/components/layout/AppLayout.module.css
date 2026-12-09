@@ -1,15 +1,6 @@
-/* Navbar + content are centred in 1280px on wide screens; the navbar colour reaches the left edge. */
+/* Navbar + content are centred in 1280px on wide screens; the navbar reaches the left edge. */
 .root {
   --app-gutter: max(0px, calc((100vw - 1280px) / 2));
-}
-
-.header {
-  background-color: var(--app-header-bg);
-  border-bottom: none;
-
-  @media (max-width: $mantine-breakpoint-md) {
-    box-shadow: var(--mantine-shadow-xs);
-  }
 }
 
 .headerSlot {
@@ -22,8 +13,6 @@
 }
 
 .navbar {
-  background-color: var(--app-navbar-bg);
-  border-inline-end: none;
   padding: var(--mantine-spacing-md) 20px;
   overflow-y: auto;
 
@@ -45,10 +34,11 @@
 
 /* unlayered and specific enough to beat Blueprint's `.bp6-dark a` link colour */
 .navbar .navLink {
+  border-radius: var(--mantine-radius-md);
   color: var(--mantine-color-text);
 
   &[data-active] {
-    color: var(--mantine-color-anchor);
+    color: var(--nl-color);
   }
 
   &:hover {

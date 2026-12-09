@@ -16,7 +16,7 @@ export function LanguageSelect() {
         <Button
           className="language-select"
           variant="default"
-          size="xs"
+          size="sm"
           rightSection={<IconChevronDown size={14} />}
           aria-label={selected?.name}
         >

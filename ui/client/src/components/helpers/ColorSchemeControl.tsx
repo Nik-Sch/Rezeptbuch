@@ -12,21 +12,21 @@ export function ColorSchemeControl() {
   const [t] = useTranslation();
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const options = [
-    { value: 'light', icon: IconSun, label: t('themeLight') },
     { value: 'auto', icon: IconDeviceDesktop, label: t('themeAuto') },
+    { value: 'light', icon: IconSun, label: t('themeLight') },
     { value: 'dark', icon: IconMoon, label: t('themeDark') },
   ];
   return (
     <SegmentedControl
       className="color-scheme-control"
-      size="xs"
+      fullWidth
       value={colorScheme}
       onChange={(value) => setColorScheme(value as MantineColorScheme)}
       data={options.map(({ value, icon: Icon, label }) => ({
         value,
         label: (
           <Center title={label}>
-            <Icon size={16} />
+            <Icon size={18} />
             <VisuallyHidden>{label}</VisuallyHidden>
           </Center>
         ),

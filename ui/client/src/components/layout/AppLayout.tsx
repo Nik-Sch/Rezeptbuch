@@ -1,6 +1,17 @@
 import { ReactNode, Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { AppShell, Badge, Box, Burger, Divider, Group, Image, NavLink, Stack } from '@mantine/core';
+import {
+  AppShell,
+  Badge,
+  Box,
+  Burger,
+  Button,
+  Divider,
+  Group,
+  Image,
+  NavLink,
+  Stack,
+} from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
   IconArrowBackUp,
@@ -80,7 +91,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
         className={classes.root}
         header={{ height: 50, collapsed: !mobile }}
         navbar={{ width: 255, breakpoint: 'md', collapsed: { mobile: !opened } }}
-        classNames={{ header: classes.header, navbar: classes.navbar, main: classes.main }}
+        classNames={{ navbar: classes.navbar, main: classes.main }}
       >
         <AppShell.Header className="mobile-header">
           <Group h="100%" px="sm" gap="xs" wrap="nowrap">
@@ -110,12 +121,12 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
                 <BetaBadge />
               </Box>
             </Box>
-            <Stack className="settings" gap="xs" align="flex-start">
+            <Stack className="settings" gap="xs">
               <ColorSchemeControl />
-              <Group gap="xs">
+              <Button.Group>
                 <LanguageSelect />
                 <LogoutButton />
-              </Group>
+              </Button.Group>
             </Stack>
             <Divider />
             <Stack gap={4}>
@@ -127,7 +138,6 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
                   label={label}
                   leftSection={<Icon size={20} />}
                   active={active(pathname)}
-                  variant="subtle"
                   className={classes.navLink}
                 />
               ))}

@@ -1,4 +1,4 @@
-import { ActionIcon, Tooltip } from '@mantine/core';
+import { Button, Tooltip } from '@mantine/core';
 import { IconLogout } from '@tabler/icons-react';
 import { logout, getUserInfo } from '../../util/Network';
 import { useNavigate } from 'react-router-dom';
@@ -15,10 +15,11 @@ export default function LogoutButton() {
 
   return (
     <Tooltip label={online ? t('logout') : t('tooltipOffline')}>
-      <ActionIcon
+      <Button
         className="logout-button"
         color="orange"
-        size={30}
+        size="sm"
+        px={10}
         aria-label={t('logout')}
         // data-disabled keeps the tooltip working
         data-disabled={!online || undefined}
@@ -32,7 +33,7 @@ export default function LogoutButton() {
         }}
       >
         <IconLogout size={18} />
-      </ActionIcon>
+      </Button>
     </Tooltip>
   );
 }

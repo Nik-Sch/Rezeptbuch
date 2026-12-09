@@ -58,7 +58,7 @@ function App() {
     document.body.classList.toggle(Classes.DARK, darkTheme);
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', darkTheme ? '#404854' : '#ffffff');
+      ?.setAttribute('content', darkTheme ? '#242424' : '#ffffff');
   }, [darkTheme]);
 
   const [authenticated, setAuthenticated] = useState(typeof getUserInfo() !== 'undefined');
