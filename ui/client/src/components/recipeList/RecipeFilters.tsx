@@ -120,6 +120,8 @@ export function FilterSelect<T extends { id: number }>(props: {
       clearable
       hidePickedOptions={false}
       comboboxProps={{ shadow: 'md' }}
+      // a visible scrollbar whenever the options overflow, also on touch
+      scrollAreaProps={{ type: 'auto' }}
     />
   );
 }

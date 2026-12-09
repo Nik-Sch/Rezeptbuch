@@ -121,7 +121,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
                 <BetaBadge />
               </Box>
             </Box>
-            <Stack className="settings" gap="xs">
+            <Stack className="settings" gap="xs" align="flex-start">
               <ColorSchemeControl />
               <Button.Group>
                 <LanguageSelect />

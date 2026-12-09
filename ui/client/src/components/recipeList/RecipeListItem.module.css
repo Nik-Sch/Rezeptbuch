@@ -57,15 +57,14 @@ a.item {
   margin: 0;
   font-style: italic;
   font-weight: 600;
+  justify-self: end;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 
   @media (max-width: $mantine-breakpoint-sm) {
     align-self: end;
-    justify-self: end;
     max-width: 100%;
-    color: var(--mantine-color-anchor);
   }
 }
 
@@ -92,6 +91,7 @@ a.item {
   grid-area: date;
   margin: 0;
   align-self: end;
+  justify-self: end;
 
   @media (max-width: $mantine-breakpoint-sm) {
     display: none;

@@ -19,7 +19,6 @@ export function ColorSchemeControl() {
   return (
     <SegmentedControl
       className="color-scheme-control"
-      fullWidth
       value={colorScheme}
       onChange={(value) => setColorScheme(value as MantineColorScheme)}
       data={options.map(({ value, icon: Icon, label }) => ({
