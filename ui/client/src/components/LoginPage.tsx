@@ -1,35 +1,32 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { IDarkThemeProps } from '../App';
-import MobileHeader from './MobileHeader';
-import { useMobile } from './helpers/CustomHooks';
 import {
-  Classes,
-  H1,
-  FormGroup,
-  InputGroup,
+  Alert,
+  Anchor,
+  Box,
   Button,
-  Intent,
-  Callout,
-  H4,
-  Tooltip,
-} from '@blueprintjs/core';
+  Center,
+  Group,
+  Image,
+  Paper,
+  PasswordInput,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+  Transition,
+} from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-
-import './LoginPage.scss';
 import { loginToRecipes, createAccount, getUserInfo } from '../util/Network';
-import classNames from 'classnames';
-import { CSSTransition, TransitionGroup } from 'react-transition-group';
 import { notify } from '../util/notify';
-import { useEffect } from 'react';
-import SideMenu from './SideMenu';
+import { ColorSchemeControl } from './helpers/ColorSchemeControl';
+import { LanguageSelect } from './helpers/LanguageSelect';
+import logo from '../static/logo.svg';
+import logoDark from '../static/logo-dark.svg';
 
-export default function LoginPage(
-  props: IDarkThemeProps & { setAuthenticated: (success: boolean) => void },
-) {
+export default function LoginPage(props: { setAuthenticated: (success: boolean) => void }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const mobile = useMobile();
   const [t] = useTranslation();
 
   // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
@@ -42,10 +39,7 @@ export default function LoginPage(
     }
   });
 
-  const [login, setLogin] = useState(true); // 'login' | 'register'
-  // React 19 removed ReactDOM.findDOMNode, which react-transition-group falls
-  // back to without a nodeRef; provide one for the confirm-password transition.
-  const password2NodeRef = useRef<HTMLDivElement>(null);
+  const [login, setLogin] = useState(true); // false: register
   const [details, setDetails] = useState({ username: '', password: '', password2: '' });
   const [visited, setVisited] = useState({ username: false, password: false, password2: false });
   const usernameWarning = visited.username && details.username.trim() === '';
@@ -57,8 +51,6 @@ export default function LoginPage(
     visited.password2 && details.password2.trim() === '' ? t('required') : t('noMatch');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showPassword2, setShowPassword2] = useState(false);
   const [wrongCredentials, setWrongCredentials] = useState(false);
 
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
@@ -110,172 +102,95 @@ export default function LoginPage(
     })();
   };
 
-  const lockButton = (
-    <Tooltip
-      content={`${showPassword ? 'Hide' : 'Show'} Password`}
-      disabled={isSubmitting}
-      position="right"
-      popoverClassName={Classes.POPOVER_CONTENT_SIZING}
-      renderTarget={({ ref, ...tooltipProps }) => (
-        <Button
-          {...tooltipProps}
-          ref={ref}
-          icon={showPassword ? 'unlock' : 'lock'}
-          intent={Intent.WARNING}
-          variant="minimal"
-          disabled={isSubmitting}
-          onClick={() => setShowPassword(!showPassword)}
-          tabIndex={-1}
-        />
-      )}
-    />
-  );
-  const lockButton2 = (
-    <Tooltip
-      content={`${showPassword2 ? 'Hide' : 'Show'} Password`}
-      popoverClassName={Classes.POPOVER_CONTENT_SIZING}
-      disabled={isSubmitting}
-      position="right"
-      renderTarget={({ ref, ...tooltipProps }) => (
-        <Button
-          {...tooltipProps}
-          ref={ref}
-          icon={showPassword2 ? 'unlock' : 'lock'}
-          intent={Intent.WARNING}
-          variant="minimal"
-          disabled={isSubmitting}
-          onClick={() => setShowPassword2(!showPassword2)}
-          tabIndex={-1}
-        />
-      )}
-    />
-  );
+  const field = (key: keyof typeof details) => ({
+    id: key,
+    value: details[key],
+    disabled: isSubmitting,
+    size: 'md',
+    onBlur: () => setVisited((visited) => ({ ...visited, [key]: true })),
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const value = event.currentTarget.value;
+      setDetails((details) => ({ ...details, [key]: value }));
+    },
+  });
 
   return (
-    <>
-      {mobile && <MobileHeader darkThemeProps={props} className="login-header" />}
-      <div className="body">
-        {!mobile && <SideMenu darkModeProps={props} currentNavigation="recipes" />}
-        <div className="main-content">
-          <div className="login">
-            <H1>{login ? t('loginTitle') : t('createAccount')}</H1>
-            {wrongCredentials && (
-              <Callout intent="danger" className="error-callout" icon={null}>
-                <H4 className="error-callout-content">
-                  {t('wrongCredentials')}
-                  <Button
-                    icon="cross"
-                    variant="minimal"
-                    size="large"
-                    intent="danger"
-                    onClick={() => setWrongCredentials(false)}
-                  />
-                </H4>
-              </Callout>
-            )}
-            <form onSubmit={handleSubmit}>
-              <FormGroup
-                className="form-group"
-                label={t('username')}
-                labelFor="username"
-                helperText={usernameWarning && t('required')}
-                intent={usernameWarning ? 'danger' : 'none'}
-                disabled={isSubmitting}
-              >
-                <InputGroup
-                  id="username"
-                  size={mobile ? 'large' : 'medium'}
-                  placeholder={t('username')}
-                  value={details.username}
-                  intent={usernameWarning ? 'danger' : 'none'}
-                  disabled={isSubmitting}
-                  onBlur={() => setVisited((visited) => ({ ...visited, username: true }))}
-                  onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                    const value = event.currentTarget.value;
-                    setDetails((details) => ({ ...details, username: value }));
-                  }}
-                />
-              </FormGroup>
-              <FormGroup
-                className="form-group"
-                label={t('password')}
-                labelFor="password"
-                helperText={passwordWarning && t('required')}
-                intent={passwordWarning ? 'danger' : 'none'}
-                disabled={isSubmitting}
-              >
-                <InputGroup
-                  id="password"
-                  size={mobile ? 'large' : 'medium'}
+    <Center mih="100dvh" p="md">
+      <Paper className="login" withBorder shadow="sm" p="xl" w="100%" maw={420}>
+        <Group justify="space-between" align="flex-start" mb="md" wrap="nowrap">
+          <Box maw={180}>
+            <Image src={logo} darkHidden alt="logo" />
+            <Image src={logoDark} lightHidden alt="logo" />
+          </Box>
+          <Stack className="settings" gap="xs" align="flex-end">
+            <ColorSchemeControl />
+            <LanguageSelect />
+          </Stack>
+        </Group>
+        <Title order={1} mb="md">
+          {login ? t('loginTitle') : t('createAccount')}
+        </Title>
+        {wrongCredentials && (
+          <Alert
+            className="error-callout"
+            color="red"
+            mb="md"
+            withCloseButton
+            onClose={() => setWrongCredentials(false)}
+          >
+            {t('wrongCredentials')}
+          </Alert>
+        )}
+        <form onSubmit={handleSubmit}>
+          <Stack gap="sm">
+            <TextInput
+              {...field('username')}
+              label={t('username')}
+              placeholder={t('username')}
+              autoComplete="username"
+              error={usernameWarning && t('required')}
+            />
+            <PasswordInput
+              {...field('password')}
+              label={t('password')}
+              placeholder={t('password')}
+              autoComplete={login ? 'current-password' : 'new-password'}
+              error={passwordWarning && t('required')}
+            />
+            <Transition mounted={!login} transition="fade-down" duration={200}>
+              {(styles) => (
+                <PasswordInput
+                  {...field('password2')}
+                  style={styles}
+                  label={t('passwordRepeat')}
                   placeholder={t('password')}
-                  value={details.password}
-                  intent={passwordWarning ? 'danger' : 'none'}
-                  disabled={isSubmitting}
-                  rightElement={lockButton}
-                  type={showPassword ? 'text' : 'password'}
-                  onBlur={() => setVisited((visited) => ({ ...visited, password: true }))}
-                  onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                    const value = event.currentTarget.value;
-                    setDetails((details) => ({ ...details, password: value }));
-                  }}
+                  autoComplete="new-password"
+                  error={password2Warning && password2WarningText}
                 />
-              </FormGroup>
-
-              <TransitionGroup>
-                {!login && (
-                  <CSSTransition timeout={300} classNames="fade" nodeRef={password2NodeRef}>
-                    <div ref={password2NodeRef}>
-                      <FormGroup
-                        className="form-group"
-                        label={t('passwordRepeat')}
-                        labelFor="password2"
-                        helperText={password2Warning && password2WarningText}
-                        intent={password2Warning ? 'danger' : 'none'}
-                        disabled={isSubmitting}
-                      >
-                        <InputGroup
-                          id="password2"
-                          size={mobile ? 'large' : 'medium'}
-                          placeholder={t('password')}
-                          value={details.password2}
-                          intent={password2Warning ? 'danger' : 'none'}
-                          disabled={isSubmitting}
-                          rightElement={lockButton2}
-                          type={showPassword2 ? 'text' : 'password'}
-                          onBlur={() => setVisited((visited) => ({ ...visited, password2: true }))}
-                          onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                            const value = event.currentTarget.value;
-                            setDetails((details) => ({ ...details, password2: value }));
-                          }}
-                        />
-                      </FormGroup>
-                    </div>
-                  </CSSTransition>
-                )}
-              </TransitionGroup>
-              <Button
-                intent="primary"
-                className="login-button"
-                type="submit"
-                text={login ? t('login') : t('create')}
-                size={mobile ? 'large' : 'medium'}
-                disabled={isSubmitting}
-              />
-              {
-                <div className="toggle-login">
-                  <div className={Classes.TEXT_MUTED}>{login ? t('new') : ''}</div>
-                  <div
-                    className={classNames(Classes.ICON, Classes.INTENT_PRIMARY, 'toggle-button')}
-                    onClick={() => setLogin((l) => !l)}
-                  >
-                    {login ? t('createAccount') : t('alreadyAccount')}
-                  </div>
-                </div>
-              }
-            </form>
-          </div>
-        </div>
-      </div>
-    </>
+              )}
+            </Transition>
+            <Button type="submit" size="md" mt="xs" fullWidth loading={isSubmitting}>
+              {login ? t('login') : t('create')}
+            </Button>
+            <Group justify="flex-end" align="baseline" gap={5}>
+              {login && (
+                <Text size="sm" c="dimmed">
+                  {t('new')}
+                </Text>
+              )}
+              <Anchor
+                component="button"
+                type="button"
+                size="sm"
+                className="toggle-button"
+                onClick={() => setLogin((l) => !l)}
+              >
+                {login ? t('createAccount') : t('alreadyAccount')}
+              </Anchor>
+            </Group>
+          </Stack>
+        </form>
+      </Paper>
+    </Center>
   );
 }

@@ -1,43 +1,21 @@
-@use 'util/variables.module';
 @use '@blueprintjs/core/lib/scss/variables' as bp;
 
 body,
 .#{bp.$bp-ns}-button,
 .#{bp.$bp-ns}-input,
 .#{bp.$bp-ns}-input-ghost {
-  font-family: 'Ubuntu', sans-serif;
+  font-family: var(--mantine-font-family);
 }
 body {
-  width: 100%;
-  .page {
-    min-height: 100vh;
-    background-color: variables.$content-background-color;
-    .body {
-      display: flex;
-      max-width: 1280px;
-      margin: 0 auto;
-      // padding-top: 10px;
-      height: 100%;
-      .main-content.unique {
-        max-width: 100%;
-      }
-      .main-content {
-        margin-top: 40px;
-        min-height: 50vh; // fix for weird behaviour in the top margin of the left menu
-        flex: 0 1 75%;
-        max-width: 75%;
-        padding: 0 20px;
-        a {
-          text-decoration: none;
-        }
-      }
-    }
-  }
+  background-color: var(--mantine-color-body);
 }
 
-.#{bp.$ns}-dark {
-  .page {
-    background-color: variables.$dark-content-background-color;
+.main-content {
+  margin-top: 40px;
+  max-width: 960px;
+  padding: 0 20px;
+  a {
+    text-decoration: none;
   }
 }
 
@@ -56,12 +34,12 @@ button::-moz-focus-inner {
   font-size: larger;
   line-height: 1.5em;
 }
-.mobile {
-  .page .body .main-content {
-    margin-top: 10px;
-    flex: unset;
-    max-width: unset;
-    width: 100%;
-    padding-top: unset;
-  }
+.mobile .main-content {
+  margin-top: 10px;
+  max-width: unset;
+}
+
+// Blueprint overlays above the AppShell (z-index 100), below Mantine's overlays
+.#{bp.$ns}-portal {
+  z-index: 150;
 }

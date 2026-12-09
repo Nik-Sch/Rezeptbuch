@@ -1,0 +1,47 @@
+/* Navbar + content are centred in 1280px on wide screens; the navbar reaches the left edge. */
+.root {
+  --app-gutter: max(0px, calc((100vw - 1280px) / 2));
+}
+
+.headerSlot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mantine-spacing-xs);
+}
+
+.navbar {
+  padding: var(--mantine-spacing-md) 20px;
+  overflow-y: auto;
+
+  @media (min-width: $mantine-breakpoint-md) {
+    width: calc(var(--app-shell-navbar-width) + var(--app-gutter));
+    padding: 20px 20px 10px calc(var(--app-gutter) + 15px);
+  }
+}
+
+.main {
+  @media (min-width: $mantine-breakpoint-md) {
+    padding-inline-start: calc(var(--app-shell-navbar-offset) + var(--app-gutter));
+  }
+}
+
+.logo {
+  max-width: 200px;
+}
+
+/* unlayered and specific enough to beat Blueprint's `.bp6-dark a` link colour */
+.navbar .navLink {
+  border-radius: var(--mantine-radius-md);
+  color: var(--mantine-color-text);
+
+  &[data-active] {
+    color: var(--nl-color);
+  }
+
+  &:hover {
+    text-decoration: none;
+  }
+}

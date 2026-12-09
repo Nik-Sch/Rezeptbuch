@@ -1,5 +1,9 @@
 {
-  "labelDarkTheme": "Dark Mode",
+  "menu": "Menu",
+  "themeLight": "Light",
+  "themeAuto": "System",
+  "themeDark": "Dark",
+  "classicDesign": "Classic design",
   "recipeNotModified": "The recipe has not been modified.",
   "recipeSaved": "The recipe has been saved.",
   "recipeSaveError": "There was an error while saving the recipe.",

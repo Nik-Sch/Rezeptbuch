@@ -1,11 +1,11 @@
-import { AnchorButton, Tooltip } from '@blueprintjs/core';
+import { Button, Tooltip } from '@mantine/core';
+import { IconLogout } from '@tabler/icons-react';
 import { logout, getUserInfo } from '../../util/Network';
 import { useNavigate } from 'react-router-dom';
-import { useMobile, useOnline } from './CustomHooks';
+import { useOnline } from './CustomHooks';
 import { useTranslation } from 'react-i18next';
 
 export default function LogoutButton() {
-  const mobile = useMobile();
   const navigate = useNavigate();
   const online = useOnline();
   const { t } = useTranslation();
@@ -14,14 +14,15 @@ export default function LogoutButton() {
   }
 
   return (
-    <Tooltip content={online ? t('logout') : t('tooltipOffline')} position="bottom">
-      <AnchorButton
+    <Tooltip label={online ? t('logout') : t('tooltipOffline')}>
+      <Button
         className="logout-button"
-        icon="log-out"
-        variant={mobile ? 'minimal' : 'solid'}
-        size={mobile ? 'large' : 'medium'}
-        disabled={!online}
-        intent="warning"
+        color="orange"
+        size="sm"
+        px={10}
+        aria-label={t('logout')}
+        // data-disabled keeps the tooltip working
+        data-disabled={!online || undefined}
         onClick={() => {
           if (online) {
             void (async () => {
@@ -30,7 +31,9 @@ export default function LogoutButton() {
             })();
           }
         }}
-      />
+      >
+        <IconLogout size={18} />
+      </Button>
     </Tooltip>
   );
 }

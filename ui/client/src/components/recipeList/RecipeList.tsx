@@ -17,13 +17,11 @@ import dayjs from 'dayjs';
 import { ISort, SortSelect } from '../helpers/SortSelect';
 import { useMobile, useSessionState, useOnline, useWindowDimensions } from '../helpers/CustomHooks';
 import RecipeListItem from './RecipeListItem';
-import SideMenu, { INavigationLink, Counts } from '../SideMenu';
-import MobileHeader from '../MobileHeader';
+import { ShellHeader, ShellNavbar } from '../layout/ShellSlots';
 
 import './RecipeList.scss';
 import classNames from 'classnames';
 import { Link } from 'react-router-dom';
-import { IDarkThemeProps } from '../../App';
 import AskForNotifications from '../AskForNotifications';
 import { isNotificationAvailable, registerSW } from '../../serviceWorkerRegistration';
 import {
@@ -66,7 +64,9 @@ function onServiceWorkerUpdate() {
   });
 }
 
-export default function RecipeList(props: IDarkThemeProps) {
+export type Counts = Record<number, number>;
+
+export default function RecipeList() {
   document.title = 'Unsere Rezepte';
   const [t] = useTranslation();
   const online = useOnline();
@@ -234,11 +234,6 @@ export default function RecipeList(props: IDarkThemeProps) {
       <Button icon="cross" variant="minimal" onClick={() => handleSearchChange('')} />
     );
 
-  const navigationLinks: INavigationLink[] = [
-    { to: '/', icon: 'git-repo', text: t('recipes'), active: true },
-    { to: '/shoppingList', icon: 'shopping-cart', text: t('shoppingList') },
-  ];
-
   const searchInIngredientsButton = (
     <Tooltip
       content={
@@ -293,7 +288,7 @@ export default function RecipeList(props: IDarkThemeProps) {
   );
 
   const sideMenu = (
-    <SideMenu darkModeProps={props} currentNavigation="recipes">
+    <ShellNavbar>
       <InputGroup
         leftIcon="search"
         rightElement={searchInIngredientsButton}
@@ -329,13 +324,13 @@ export default function RecipeList(props: IDarkThemeProps) {
           </Link>
         )}
       />
-    </SideMenu>
+    </ShellNavbar>
   );
 
   const filterActive = filteredCategories.length > 0 || filteredUsers.length > 0;
 
   const mobileHeader = (
-    <MobileHeader darkThemeProps={props} navigationLinks={navigationLinks}>
+    <ShellHeader>
       <>
         <Icon
           className={classNames(Classes.BUTTON, Classes.MINIMAL)}
@@ -360,7 +355,7 @@ export default function RecipeList(props: IDarkThemeProps) {
           className="recipe-search"
         />
       </>
-    </MobileHeader>
+    </ShellHeader>
   );
 
   const mobileFilterDialog = (
@@ -390,31 +385,29 @@ export default function RecipeList(props: IDarkThemeProps) {
     <>
       {mobile && mobileHeader}
       {mobile && mobileFilterDialog}
-      <div className="body">
-        {!mobile && sideMenu}
-        <div className="main-content">
-          {isNotificationAvailable() && <AskForNotifications />}
-          {recipes.length === 0 && recipesToShow.length === 0 && (
-            <H3 className="error">{t('noRecipes')}</H3>
+      {!mobile && sideMenu}
+      <div className="main-content">
+        {isNotificationAvailable() && <AskForNotifications />}
+        {recipes.length === 0 && recipesToShow.length === 0 && (
+          <H3 className="error">{t('noRecipes')}</H3>
+        )}
+        {recipes.length > 0 && recipesToShow.length === 0 && (
+          <H3 className="error">{t('noRecipesMatching')}</H3>
+        )}
+        <List
+          scrollElement="window"
+          rowCount={recipesToShow.length}
+          rowHeight={(mobile ? 175 : 150) + 20}
+          // compensate for sidebar in desktop
+          width={mobile ? windowWidth - 40 : Math.min(windowWidth, 1200) - 280}
+          rowRenderer={({ index, style }) => (
+            <RecipeListItem
+              recipe={recipesToShow[index]}
+              style={style}
+              key={recipesToShow[index].id}
+            />
           )}
-          {recipes.length > 0 && recipesToShow.length === 0 && (
-            <H3 className="error">{t('noRecipesMatching')}</H3>
-          )}
-          <List
-            scrollElement="window"
-            rowCount={recipesToShow.length}
-            rowHeight={(mobile ? 175 : 150) + 20}
-            // compensate for sidebar in desktop
-            width={mobile ? windowWidth - 40 : Math.min(windowWidth, 1200) - 280}
-            rowRenderer={({ index, style }) => (
-              <RecipeListItem
-                recipe={recipesToShow[index]}
-                style={style}
-                key={recipesToShow[index].id}
-              />
-            )}
-          />
-        </div>
+        />
       </div>
       {mobile && online && hasWriteAccess && (
         <Link

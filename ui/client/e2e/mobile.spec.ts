@@ -1,8 +1,7 @@
 import { test, expect } from './test';
 import { AUTH_FILE, IMAGED_RECIPE_TITLE, SEED_LIST_KEY, SEED_LIST_NAME } from './fixtures';
 
-// Runs under the `mobile` Playwright project (390x844), exercising the mobile
-// layout (MobileHeader + drawer) rather than the desktop SideMenu.
+// Runs under the `mobile` Playwright project (390x1100): the header + drawer layout.
 
 test.describe('mobile - public', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -66,8 +65,8 @@ test.describe('mobile - authed', () => {
     await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
     await expect(page.locator('body')).not.toHaveClass(/dark/);
 
-    await page.locator('.mobile-header-content .left-align').click(); // hamburger
-    await page.locator('.mobile-header-menu .settings label').first().click(); // DarkModeSwitch
+    await page.locator('.menu-burger').click();
+    await page.locator('.settings .color-scheme-control label', { hasText: 'Dark' }).click();
     await expect(page.locator('body')).toHaveClass(/dark/);
 
     await expect(page).toHaveScreenshot('mobile-menu-dark.png', {

@@ -1,56 +1,39 @@
-import { Select, ItemRendererProps } from '@blueprintjs/select';
-
-import { useState } from 'react';
-import { Button, MenuItem } from '@blueprintjs/core';
+import { Button, Menu } from '@mantine/core';
+import { IconChevronDown } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { ILanguage, availableLanguages } from '../../util/i18n';
-
+import { availableLanguages } from '../../util/i18n';
 import './LanguageSelect.scss';
 
-interface IProps {
-  className?: string;
-}
+const flag = (key: string) => <span className={`fi fi-${key === 'en' ? 'gb' : key}`} />;
 
-export function LanguageSelect(props: IProps) {
+export function LanguageSelect() {
   const [, i18n] = useTranslation();
-  const LangSelect = Select<ILanguage>;
+  const selected = availableLanguages.find((v) => i18n.language.startsWith(v.key));
 
-  const [selected, setSelected] = useState(
-    availableLanguages.find((v) => i18n.language.startsWith(v.key)),
-  );
-  const itemRenderer = (lang: ILanguage, { handleClick, modifiers }: ItemRendererProps) => {
-    if (!modifiers.matchesPredicate) {
-      return null;
-    }
-    const flagKey = lang.key === 'en' ? 'gb' : lang.key;
-    return (
-      <MenuItem
-        active={modifiers.active}
-        key={lang.key}
-        onClick={handleClick}
-        text={lang.name}
-        label={''}
-        labelClassName={`fi fi-${flagKey}`}
-      />
-    );
-  };
-
-  const onItemSelect = (lang: ILanguage) => {
-    setSelected(lang);
-    void i18n.changeLanguage(lang.key);
-  };
-  const flagKey = selected?.key === 'en' ? 'gb' : selected?.key;
   return (
-    <LangSelect
-      activeItem={selected}
-      className={props.className}
-      items={availableLanguages}
-      itemRenderer={itemRenderer}
-      onItemSelect={onItemSelect}
-      filterable={false}
-      popoverProps={{ position: 'bottom-right' }}
-    >
-      <Button text={<span className={`fi fi-${flagKey}`} />} endIcon="caret-down" />
-    </LangSelect>
+    <Menu position="bottom-start">
+      <Menu.Target>
+        <Button
+          className="language-select"
+          variant="default"
+          size="sm"
+          rightSection={<IconChevronDown size={14} />}
+          aria-label={selected?.name}
+        >
+          {selected && flag(selected.key)}
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {availableLanguages.map((lang) => (
+          <Menu.Item
+            key={lang.key}
+            leftSection={flag(lang.key)}
+            onClick={() => void i18n.changeLanguage(lang.key)}
+          >
+            {lang.name}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
   );
 }

@@ -1,7 +1,6 @@
 import { MantineColorScheme, MantineColorSchemeManager } from '@mantine/core';
 import { localStorageDarkTheme } from './StorageKeys';
 
-// TODO(mantine): offer 'auto' (follow the system) in the dark-mode switch
 /** Keeps the colour scheme in the existing `darkTheme` key (a boolean; absent = follow the system). */
 export function darkThemeColorSchemeManager(): MantineColorSchemeManager {
   let listener: ((event: StorageEvent) => void) | undefined;
