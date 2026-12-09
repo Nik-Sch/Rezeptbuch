@@ -28,6 +28,6 @@
 .checkedText {
   flex: 1;
   min-width: 0;
-  padding-inline: 12px;
+  padding-inline: 7px;
   overflow-wrap: anywhere;
 }

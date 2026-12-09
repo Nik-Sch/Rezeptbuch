@@ -166,7 +166,7 @@ export function LineListEditor<T extends ILine>(props: IProps<T>) {
                     >
                       <ActionIcon
                         component="div"
-                        variant="subtle"
+                        variant="transparent"
                         color="gray"
                         size="lg"
                         className={classes.handle}
@@ -178,7 +178,9 @@ export function LineListEditor<T extends ILine>(props: IProps<T>) {
                       {props.renderPrefix?.(item)}
                       <TextInput
                         className={classes.input}
-                        classNames={{ input: isHeading(item.text) ? classes.heading : undefined }}
+                        classNames={{
+                          input: `${classes.field} ${isHeading(item.text) ? classes.heading : ''}`,
+                        }}
                         ref={(el) => {
                           if (el) {
                             inputs.current.set(item.id, el);
@@ -217,6 +219,7 @@ export function LineListEditor<T extends ILine>(props: IProps<T>) {
         </div>
         <TextInput
           className={`${classes.input} line-add`}
+          classNames={{ input: classes.field }}
           ref={addInput}
           value={newText}
           placeholder={props.addPlaceholder}

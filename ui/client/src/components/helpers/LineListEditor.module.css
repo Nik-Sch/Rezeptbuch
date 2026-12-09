@@ -1,6 +1,4 @@
 .line {
-  padding-block: 2px;
-
   &[data-dragging] {
     background-color: var(--mantine-color-body);
     box-shadow: var(--mantine-shadow-md);
@@ -8,14 +6,44 @@
   }
 }
 
+/* the grip shows on hover and focus; touch screens always show it */
 .handle {
   cursor: grab;
   touch-action: none;
+  opacity: 0;
+
+  .line:hover &,
+  .line:focus-within &,
+  .line[data-dragging] & {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
 }
 
 .input {
   flex: 1;
   min-width: 0;
+}
+
+/* text until hovered or focused, like an inline-editable label */
+.field {
+  border-color: transparent;
+  background-color: transparent;
+  padding-inline: 6px;
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--mantine-color-default-border);
+    }
+  }
+
+  &:focus {
+    border-color: var(--mantine-primary-color-filled);
+    background-color: var(--mantine-color-body);
+  }
 }
 
 .heading {

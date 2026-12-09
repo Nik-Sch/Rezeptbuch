@@ -32,6 +32,8 @@ function Action(props: {
   label: string;
   icon: ReactNode;
   color?: string;
+  /** the header icon's colour, if not `color` */
+  compactColor?: string;
   variant?: string;
   /** shown as tooltip; the action does nothing then */
   disabledReason?: string;
@@ -39,7 +41,6 @@ function Action(props: {
 }) {
   const disabled = typeof props.disabledReason !== 'undefined';
   const common = {
-    color: props.color,
     'aria-label': props.label,
     'data-disabled': disabled || undefined,
     onClick: disabled ? undefined : props.onClick,
@@ -47,15 +48,36 @@ function Action(props: {
   return (
     <Tooltip label={props.disabledReason} disabled={!disabled}>
       {props.compact ? (
-        <ActionIcon {...common} variant="subtle" size="lg">
+        <ActionIcon
+          {...common}
+          color={props.compactColor ?? props.color}
+          variant="subtle"
+          size="lg"
+        >
           {props.icon}
         </ActionIcon>
       ) : (
-        <Button {...common} variant={props.variant ?? 'light'} leftSection={props.icon}>
+        <Button
+          {...common}
+          color={props.color}
+          variant={props.variant ?? 'filled'}
+          leftSection={props.icon}
+        >
           {props.label}
         </Button>
       )}
     </Tooltip>
+  );
+}
+
+/** Joined buttons on wide screens, separate icons in the phone header. */
+function ActionGroup(props: { compact: boolean; children: ReactNode }) {
+  return props.compact ? (
+    <Group gap="xs" wrap="nowrap" className="edit-container">
+      {props.children}
+    </Group>
+  ) : (
+    <Button.Group className="edit-container">{props.children}</Button.Group>
   );
 }
 
@@ -240,7 +262,7 @@ export default function Recipe() {
       : t('tooltipNoWriteRecipe');
   const actions = (compact: boolean) =>
     state.editing ? (
-      <Group gap="xs" wrap="nowrap" className="edit-container">
+      <ActionGroup compact={compact}>
         <Action
           compact={compact}
           label={t('cancelEdit')}
@@ -256,9 +278,9 @@ export default function Recipe() {
           disabledReason={online ? undefined : t('tooltipOffline')}
           onClick={() => void saveRecipe()}
         />
-      </Group>
+      </ActionGroup>
     ) : (
-      <Group gap="xs" wrap="nowrap" className="edit-container">
+      <ActionGroup compact={compact}>
         <ShareButton recipe={recipe} compact={compact} />
         <Action
           compact={compact}
@@ -271,11 +293,12 @@ export default function Recipe() {
           compact={compact}
           label={t('deleteRecipe')}
           icon={<IconTrash size={compact ? 22 : 16} />}
-          color="red"
+          color="orange"
+          compactColor="red"
           disabledReason={writeReason}
           onClick={confirmDelete}
         />
-      </Group>
+      </ActionGroup>
     );
 
   return (
