@@ -946,8 +946,7 @@ export default function ShoppingList() {
           [result.source.index, 1],
           [result.destination!.index, 0, sourceItem],
         ],
-      });
-      newItems.forEach((v, i) => (v.position = i));
+      }).map((v, i) => ({ ...v, position: i }));
       const newState = update(state, {
         lists: {
           [state.active]: {
