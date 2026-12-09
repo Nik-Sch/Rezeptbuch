@@ -24,6 +24,18 @@
     cursor: grab;
   }
 
+  /* the edge handles, which react-image-crop hides on touch screens */
+  @media (pointer: coarse) {
+    :global(.ReactCrop__drag-handle):is(
+      :global(.ord-n),
+      :global(.ord-e),
+      :global(.ord-s),
+      :global(.ord-w)
+    ) {
+      display: block;
+    }
+  }
+
   &.hidden {
     display: none;
   }

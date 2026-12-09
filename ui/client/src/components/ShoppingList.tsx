@@ -652,10 +652,10 @@ export default function ShoppingList() {
   };
 
   const statusElement = (
-    <Group gap={6} wrap="nowrap" className="shopping-list-status-element">
+    <Group gap={6} wrap="nowrap" miw={0} className="shopping-list-status-element">
       {(synced === 'uploading' || synced === 'initial-fetch') && <Loader size={14} />}
       {synced === 'offline' && <IconCloudOff size={16} color="var(--mantine-color-red-6)" />}
-      <Text size="sm" c={synced === 'offline' ? 'red' : 'dimmed'} visibleFrom="xs">
+      <Text size="sm" c={synced === 'offline' ? 'red' : 'dimmed'} truncate>
         {synced === 'synced' && t('uploaded')}
         {synced === 'uploading' && t('uploading')}
         {synced === 'initial-fetch' && t('syncing')}

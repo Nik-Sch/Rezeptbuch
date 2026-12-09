@@ -1,4 +1,13 @@
-import { ActionIcon, Group, MultiSelect, Select, Text, TextInput, Tooltip } from '@mantine/core';
+import {
+  ActionIcon,
+  Group,
+  Input,
+  MultiSelect,
+  SegmentedControl,
+  Text,
+  TextInput,
+  Tooltip,
+} from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
   IconFilter,
@@ -134,25 +143,28 @@ export function SortControl(props: {
   const [t] = useTranslation();
   const DirectionIcon = props.desc ? IconSortDescending : IconSortAscending;
   return (
-    <Group className="sort-recipes" gap="xs" wrap="nowrap">
-      <Select
-        flex={1}
-        allowDeselect={false}
-        data={sortOptions.map((o) => ({ value: o.key, label: t(o.textKey) }))}
-        value={props.value.key}
-        onChange={(key) => {
-          const option = sortOptions.find((o) => o.key === key);
-          if (option) props.onChange(option, props.desc);
-        }}
-      />
-      <ActionIcon
-        variant="default"
-        size="input-sm"
-        aria-label={t('sortDirection')}
-        onClick={() => props.onChange(props.value, !props.desc)}
-      >
-        <DirectionIcon size={18} />
-      </ActionIcon>
-    </Group>
+    <Input.Wrapper className="sort-recipes" label={t('sort')}>
+      <Group gap="xs" wrap="nowrap">
+        {/* no select: on touch its read-only input still shows a text caret */}
+        <SegmentedControl
+          flex={1}
+          aria-label={t('sort')}
+          data={sortOptions.map((o) => ({ value: o.key, label: t(o.textKey) }))}
+          value={props.value.key}
+          onChange={(key) => {
+            const option = sortOptions.find((o) => o.key === key);
+            if (option) props.onChange(option, props.desc);
+          }}
+        />
+        <ActionIcon
+          variant="default"
+          size="input-sm"
+          aria-label={t('sortDirection')}
+          onClick={() => props.onChange(props.value, !props.desc)}
+        >
+          <DirectionIcon size={18} />
+        </ActionIcon>
+      </Group>
+    </Input.Wrapper>
   );
 }

@@ -21,10 +21,10 @@ export default function RecipeListItem({ recipe }: { recipe: IRecipe }) {
         image={recipe.images[0]}
         category={recipe.category}
       />
-      <Text component="h3" fz="h3" fw={700} className={classes.title}>
+      <Text component="h3" fz="h3" fw={700} className={`display-font ${classes.title}`}>
         {recipe.title}
       </Text>
-      <Text component="h5" fz="md" className={classes.category}>
+      <Text component="h5" fz="md" className={`display-font ${classes.category}`}>
         {recipe.category.name}
       </Text>
       <Text c="dimmed" size="sm" className={classes.description}>

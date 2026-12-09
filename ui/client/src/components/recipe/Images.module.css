@@ -7,14 +7,15 @@
   cursor: pointer;
 }
 
-/* phones: the carousel spans the screen edge to edge */
+/* phones: the carousel spans the screen edge to edge, from right below the header */
 .banner {
   margin-inline: calc(-1 * var(--app-page-padding, 20px));
+  margin-top: calc(-1 * var(--app-page-top, 0px));
 
   img {
     display: block;
     width: 100%;
-    aspect-ratio: 1;
+    aspect-ratio: 4 / 3;
     object-fit: cover;
   }
 }

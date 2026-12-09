@@ -4,6 +4,7 @@
   "private": true,
   "homepage": "/",
   "dependencies": {
+    "@fontsource/montserrat-alternates": "^5.3.1",
     "@hello-pangea/dnd": "^18.0.1",
     "@leeoniya/ufuzzy": "^1.0.19",
     "@mantine/carousel": "^9.9.0",
