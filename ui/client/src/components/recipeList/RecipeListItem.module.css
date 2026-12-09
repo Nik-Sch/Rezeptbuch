@@ -44,14 +44,10 @@ a.item {
   grid-area: title;
   margin: 0;
   line-height: 1.2;
-  font-family: var(--app-title-font);
-  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
 
   @media (max-width: $mantine-breakpoint-sm) {
-    font-family: inherit;
-    font-weight: 700;
     white-space: nowrap;
   }
 }
@@ -59,7 +55,6 @@ a.item {
 .category {
   grid-area: category;
   margin: 0;
-  font-family: var(--app-title-font);
   font-style: italic;
   font-weight: 600;
   white-space: nowrap;
