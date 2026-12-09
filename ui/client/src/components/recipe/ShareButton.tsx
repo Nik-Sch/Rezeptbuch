@@ -1,102 +1,75 @@
-import { useMobile } from '../helpers/CustomHooks';
-import { Icon, Classes, Button, Dialog, H5, DialogBody, DialogFooter } from '@blueprintjs/core';
 import { useState } from 'react';
-import classNames from 'classnames';
+import { ActionIcon, Button, Group, Modal, Text } from '@mantine/core';
+import { IconShare } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { notify } from '../../util/notify';
 import i18n from '../../util/i18n';
-import {
-  getUniqueRecipeLink,
-  IRecipe,
-  emptyRecipe,
-  IRecipeWithIngredientId,
-} from '../../util/Network';
+import { getUniqueRecipeLink, IRecipe, IRecipeWithIngredientId } from '../../util/Network';
 
 export async function shareLink(link?: string) {
-  const shareLink = link ?? document.location.href;
+  const url = link ?? document.location.href;
   if ('share' in navigator) {
-    await navigator.share({
-      title: document.title,
-      url: shareLink,
-    });
+    await navigator.share({ title: document.title, url });
   } else if ('clipboard' in navigator) {
-    await (navigator as Navigator).clipboard.writeText(shareLink);
+    await (navigator as Navigator).clipboard.writeText(url);
     notify({ message: i18n.t('linkCopied') });
-    return;
   } else {
     notify({ message: i18n.t('linkDidntCopied'), intent: 'warning' });
   }
 }
 
+/** Shares the recipe with or without an account; `compact` is the header icon. */
 export default function ShareButton(props: {
-  onlyLink?: boolean;
-  recipe?: IRecipe | IRecipeWithIngredientId;
+  recipe: IRecipe | IRecipeWithIngredientId;
+  compact?: boolean;
 }) {
-  const onlyLink = props.onlyLink ?? false;
-  const mobile = useMobile();
-  const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
+  const [t] = useTranslation();
+  const [opened, setOpened] = useState(false);
 
-  const handleShareClick = () => {
-    if (onlyLink) {
-      void shareLink();
+  const shareUnique = async () => {
+    const link = await getUniqueRecipeLink(props.recipe);
+    if (typeof link === 'undefined') {
+      notify({ message: t('uniqueLinkError'), intent: 'danger' });
     } else {
-      setIsOpen(true);
+      await shareLink(link);
     }
+    setOpened(false);
   };
 
   return (
     <>
-      <Dialog
-        isOpen={isOpen}
-        icon="share"
-        onClose={() => setIsOpen(false)}
-        title={t('shareOptionTitle')}
-      >
-        <DialogBody>
-          <H5>{t('shareOptions')}</H5>
-        </DialogBody>
-        <DialogFooter
-          actions={
-            <>
-              <Button
-                text={t('shareLink')}
-                intent="primary"
-                size={mobile ? 'large' : 'medium'}
-                onClick={() => {
-                  void shareLink();
-                  setIsOpen(false);
-                }}
-              />
-              <Button
-                text={t('shareRO')}
-                intent="primary"
-                size={mobile ? 'large' : 'medium'}
-                onClick={() => {
-                  void (async () => {
-                    const link = await getUniqueRecipeLink(props.recipe ?? emptyRecipe);
-                    if (typeof link === 'undefined') {
-                      notify({ message: t('uniqueLinkError'), intent: 'danger' });
-                    } else {
-                      await shareLink(link);
-                    }
-                    setIsOpen(false);
-                  })();
-                }}
-              />
-            </>
-          }
-        />
-      </Dialog>
-      {mobile ? (
-        <Icon
-          className={classNames(Classes.BUTTON, Classes.MINIMAL)}
-          icon="share"
-          size={24}
-          onClick={handleShareClick}
-        />
+      <Modal opened={opened} onClose={() => setOpened(false)} title={t('shareOptionTitle')}>
+        <Text size="sm">{t('shareOptions')}</Text>
+        <Group justify="flex-end" gap="xs" mt="md">
+          <Button
+            variant="light"
+            onClick={() => {
+              void shareLink();
+              setOpened(false);
+            }}
+          >
+            {t('shareLink')}
+          </Button>
+          <Button onClick={() => void shareUnique()}>{t('shareRO')}</Button>
+        </Group>
+      </Modal>
+      {props.compact ? (
+        <ActionIcon
+          variant="subtle"
+          size="lg"
+          aria-label={t('share')}
+          onClick={() => setOpened(true)}
+        >
+          <IconShare size={22} />
+        </ActionIcon>
       ) : (
-        <Button icon="share" text={t('share')} onClick={handleShareClick} />
+        <Button
+          variant="default"
+          leftSection={<IconShare size={16} />}
+          onClick={() => setOpened(true)}
+        >
+          {t('share')}
+        </Button>
       )}
     </>
   );

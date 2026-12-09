@@ -1,29 +1,6 @@
 import { useState, useEffect, Dispatch, SetStateAction } from 'react';
 import { useMediaQuery } from '@mantine/hooks';
 
-function getWindowDimensions() {
-  const { innerWidth: width, innerHeight: height } = window;
-  return {
-    width,
-    height,
-  };
-}
-
-export function useWindowDimensions() {
-  const [windowDimensions, setWindowDimensions] = useState(getWindowDimensions());
-
-  useEffect(() => {
-    function handleResize() {
-      setWindowDimensions(getWindowDimensions());
-    }
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  return windowDimensions;
-}
-
 /** Below Mantine's `md` breakpoint, where the shell shows the header and drawer. */
 export function useMobile() {
   return useMediaQuery('(max-width: 61.99em)', undefined, { getInitialValueInEffect: false });

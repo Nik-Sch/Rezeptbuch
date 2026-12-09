@@ -1,12 +1,11 @@
-import React from 'react';
-import { Button } from '@blueprintjs/core';
+import { ActionIcon, FileButton, UnstyledButton } from '@mantine/core';
+import { IconCrop, IconPlus, IconX } from '@tabler/icons-react';
 import { DragDropContext, Draggable, Droppable, DropResult } from '@hello-pangea/dnd';
 import { useTranslation } from 'react-i18next';
-import classNames from 'classnames';
 import { MyImage } from '../helpers/Image';
-import { MyFileInput } from '../helpers/MyFileInput';
+import classes from './Images.module.css';
 
-const THUMBNAIL_SIZE = 64;
+const THUMBNAIL_SIZE = 72;
 
 interface IImageStripProps {
   images: string[];
@@ -15,7 +14,7 @@ interface IImageStripProps {
   /** edit mode: drag to reorder (first = main), crop, remove and add */
   setImages?: (images: string[]) => void;
   onCrop?: (image: string) => void;
-  onAddFiles?: React.ChangeEventHandler<HTMLInputElement>;
+  onAddFiles?: (files: File[]) => void;
   canAdd?: boolean;
 }
 
@@ -32,16 +31,15 @@ export function ImageStrip(props: IImageStripProps) {
 
   if (!setImages) {
     return (
-      <div className="image-strip">
+      <div className={`image-strip ${classes.strip}`}>
         {props.images.map((image, index) => (
-          <div className="strip-thumbnail" key={image}>
-            <MyImage
-              image={image}
-              size={THUMBNAIL_SIZE}
-              fallback={false}
-              onClick={() => props.onImageClick?.(index)}
-            />
-          </div>
+          <UnstyledButton
+            className={`strip-thumbnail ${classes.thumbnail}`}
+            key={image}
+            onClick={() => props.onImageClick?.(index)}
+          >
+            <MyImage image={image} size={THUMBNAIL_SIZE} fallback={false} />
+          </UnstyledButton>
         ))}
       </div>
     );
@@ -58,7 +56,8 @@ export function ImageStrip(props: IImageStripProps) {
       <Droppable droppableId="recipe-images" direction="horizontal">
         {(provided) => (
           <div
-            className="image-strip editable"
+            className={`image-strip ${classes.strip}`}
+            data-editable
             ref={provided.innerRef}
             {...provided.droppableProps}
           >
@@ -66,48 +65,56 @@ export function ImageStrip(props: IImageStripProps) {
               <Draggable key={image} draggableId={image} index={index}>
                 {(dragProvided, snapshot) => (
                   <div
-                    className={classNames('strip-thumbnail', {
-                      main: index === 0,
-                      dragging: snapshot.isDragging,
-                    })}
+                    className={`strip-thumbnail ${index === 0 ? 'main' : ''} ${classes.thumbnail}`}
+                    data-main={index === 0 || undefined}
+                    data-dragging={snapshot.isDragging || undefined}
                     ref={dragProvided.innerRef}
                     {...dragProvided.draggableProps}
                     {...dragProvided.dragHandleProps}
                   >
                     <MyImage image={image} size={THUMBNAIL_SIZE} fallback={false} />
                     {props.onCrop && (
-                      <Button
-                        className="strip-action strip-crop"
-                        size="small"
-                        icon="crop"
+                      <ActionIcon
+                        className={`strip-crop ${classes.action}`}
+                        data-side="start"
+                        size="md"
+                        variant="default"
                         title={t('cropImage')}
                         aria-label={t('cropImage')}
                         onClick={() => props.onCrop?.(image)}
-                      />
+                      >
+                        <IconCrop size={16} />
+                      </ActionIcon>
                     )}
-                    <Button
-                      className="strip-action strip-remove"
-                      size="small"
-                      icon="cross"
-                      intent="danger"
+                    <ActionIcon
+                      className={`strip-remove ${classes.action}`}
+                      data-side="end"
+                      size="md"
+                      color="red"
                       title={t('removeImage')}
                       aria-label={t('removeImage')}
                       onClick={() => setImages(props.images.filter((i) => i !== image))}
-                    />
+                    >
+                      <IconX size={16} />
+                    </ActionIcon>
                   </div>
                 )}
               </Draggable>
             ))}
             {provided.placeholder}
             {props.canAdd && props.onAddFiles && (
-              <MyFileInput
-                className="strip-add"
-                icon="plus"
-                text=""
-                multiple={true}
-                onInputChange={props.onAddFiles}
-                hasSelection={false}
-              />
+              <FileButton onChange={props.onAddFiles} accept="image/*" multiple>
+                {(fileProps) => (
+                  <ActionIcon
+                    {...fileProps}
+                    className={`strip-add ${classes.add}`}
+                    variant="light"
+                    aria-label={t('addImages')}
+                  >
+                    <IconPlus size={24} />
+                  </ActionIcon>
+                )}
+              </FileButton>
             )}
           </div>
         )}

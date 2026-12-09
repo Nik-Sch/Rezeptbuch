@@ -1,391 +1,185 @@
-import { useState, useEffect, useRef } from 'react';
-import recipesHandler, { IComment } from '../../util/Network';
+import { useState } from 'react';
 import {
-  Divider,
-  Classes,
-  H5,
-  ButtonGroup,
+  ActionIcon,
   Button,
-  TextArea,
-  H3,
-  Dialog,
-  AnchorButton,
-  PopoverNext,
+  Divider,
+  Group,
+  Menu,
+  Paper,
+  Stack,
+  Text,
+  Textarea,
+  Title,
   Tooltip,
-  DialogFooter,
-  DialogBody,
-} from '@blueprintjs/core';
-import './CommentSection.scss';
-import classNames from 'classnames';
+} from '@mantine/core';
+import { modals } from '@mantine/modals';
+import { IconDotsVertical, IconPencil, IconTrash } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
 import 'dayjs/locale/de';
-import localizedFormat from 'dayjs/plugin/localizedFormat';
 import relativeTime from 'dayjs/plugin/relativeTime';
+import recipesHandler, { IComment } from '../../util/Network';
 import i18n from '../../util/i18n';
 import { notify } from '../../util/notify';
-import { useMobile, useOnline } from '../helpers/CustomHooks';
+import { useOnline } from '../helpers/CustomHooks';
 
-dayjs.extend(localizedFormat);
 dayjs.extend(relativeTime);
 
-interface ICommentControlProps {
-  isEditing: boolean;
-  enableEditing: () => void;
-  disableEditing: () => void;
-  deleteComment: () => Promise<void>;
+const fromNow = (date: string | Date) => dayjs(date).locale(i18n.language).fromNow();
 
-  deleteOpen: boolean;
-  setDeleteOpen: (v: boolean) => void;
-  saveComment: () => Promise<void>;
-}
-
-function CommentControl(props: ICommentControlProps) {
+function Comment(props: { comment: IComment; username: string }) {
   const [t] = useTranslation();
-  const mobile = useMobile();
   const online = useOnline();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const { comment } = props;
 
-  const deletePopoverContent = (
-    <>
-      <H5>{t('confirmDeleteTitle')}</H5>
-      <p>{t('confirmDelete')}</p>
-      <div className="popover-button-container">
-        <Button text={t('cancel')} className={'popover-left ' + Classes.POPOVER_DISMISS} />
-        <Button
-          text={t('deleteComment')}
-          intent="danger"
-          className={Classes.POPOVER_DISMISS}
-          onClick={() => void props.deleteComment()}
-        />
-      </div>
-    </>
-  );
+  const confirmDelete = () =>
+    modals.openConfirmModal({
+      title: t('confirmDeleteTitle'),
+      children: <Text size="sm">{t('confirmDelete')}</Text>,
+      labels: { confirm: t('deleteComment'), cancel: t('cancel') },
+      confirmProps: { color: 'red' },
+      onConfirm: () =>
+        void recipesHandler
+          .deleteComment(comment)
+          .then((ok) =>
+            notify(
+              ok
+                ? { message: t('commentDeleted'), intent: 'success' }
+                : { message: t('commentNotDeleted'), intent: 'warning' },
+            ),
+          ),
+    });
 
-  if (props.isEditing) {
-    return (
-      <ButtonGroup vertical={!mobile} alignText="right" variant="minimal">
-        <AnchorButton
-          text={t('cancel')}
-          icon="undo"
-          onClick={() => {
-            props.disableEditing();
-          }}
-        />
-        <AnchorButton
-          text={t('save')}
-          icon="floppy-disk"
-          disabled={!online}
-          intent="primary"
-          onClick={() => void props.saveComment()}
-        />
-      </ButtonGroup>
-    );
-  } else {
-    return (
-      <ButtonGroup vertical={true} variant="minimal" alignText="right">
-        <AnchorButton
-          endIcon="edit"
-          text={t('edit')}
-          disabled={!online}
-          intent="primary"
-          onClick={() => props.enableEditing()}
-        />
-        <PopoverNext
-          isOpen={props.deleteOpen}
-          popoverClassName={Classes.POPOVER_CONTENT_SIZING}
-          placement="left"
-          disabled={!online}
-          content={deletePopoverContent}
-          onClose={() => props.setDeleteOpen(false)}
-          renderTarget={({ ref, ...popoverProps }) => (
-            <Button
-              {...popoverProps}
-              ref={ref}
-              endIcon="delete"
-              text={t('delete')}
-              intent="danger"
-              disabled={!online}
-              onClick={() => props.setDeleteOpen(true)}
-            />
-          )}
-        />
-      </ButtonGroup>
-    );
-  }
-}
-
-interface ICommentProps {
-  comment: IComment;
-  username: string;
-}
-
-function Comment(props: ICommentProps) {
-  const [hover, setHover] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [newText, setNewText] = useState('');
-  const [deleteDialogIsOpen, setDeleteDialogIsOpen] = useState(false);
-  const { t } = useTranslation();
-  const mobile = useMobile();
-  const online = useOnline();
-
-  useEffect(() => {
-    setNewText(props.comment.text);
-  }, [props.comment.text]);
-
-  const deleteComment = async () => {
-    if (await recipesHandler.deleteComment(props.comment)) {
-      notify({ message: t('commentDeleted'), intent: 'success' });
-    } else {
-      notify({ message: t('commentNotDeleted'), intent: 'warning' });
-    }
-    setDeleteDialogIsOpen(false);
-  };
-
-  const saveComment = async () => {
-    if (newText === props.comment.text) {
+  const save = async () => {
+    if (text === comment.text) {
       notify({ message: t('commentNotModified') });
-    } else if (await recipesHandler.updateComment({ ...props.comment, text: newText })) {
+    } else if (await recipesHandler.updateComment({ ...comment, text })) {
       notify({ message: t('commentSaved'), intent: 'success' });
     } else {
       notify({ message: t('commentNotSaved'), intent: 'warning' });
     }
-    setIsEditing(false);
-  };
-
-  const mobileMorePopoverContent = (
-    <div>
-      <ButtonGroup variant="minimal" vertical={true} size="large">
-        <Button
-          text={t('edit')}
-          className={'popover-left ' + Classes.POPOVER_DISMISS}
-          onClick={() => {
-            setNewText(props.comment.text);
-            setIsEditing(true);
-          }}
-        />
-        <Button
-          text={t('delete')}
-          intent="danger"
-          className={Classes.POPOVER_DISMISS}
-          onClick={() => setDeleteDialogIsOpen(true)}
-        />
-      </ButtonGroup>
-    </div>
-  );
-
-  const mouseOverTimeout = useRef<number | undefined>(undefined);
-  const mouseInTimeout = useRef<number | undefined>(undefined);
-
-  const mouseOver = () => {
-    window.clearTimeout(mouseOverTimeout.current);
-    window.clearTimeout(mouseInTimeout.current);
-    mouseOverTimeout.current = window.setTimeout(() => {
-      setHover(props.username === props.comment.user.user && !mobile);
-    }, 0);
-  };
-
-  const mouseOut = () => {
-    window.clearTimeout(mouseInTimeout.current);
-    window.clearTimeout(mouseOverTimeout.current);
-    mouseInTimeout.current = window.setTimeout(() => {
-      setHover(false);
-    }, 100);
+    setEditing(false);
   };
 
   return (
-    <div key={props.comment.id} className="comment" onMouseOver={mouseOver} onMouseOut={mouseOut}>
-      <Dialog
-        className="mobile-delete-dialog"
-        isOpen={deleteDialogIsOpen}
-        onClose={() => setDeleteDialogIsOpen(false)}
-        title={t('confirmDeleteTitle')}
-      >
-        <DialogBody>
-          <H5>{t('confirmDelete')}</H5>
-        </DialogBody>
-        <DialogFooter
-          actions={
-            <>
-              <Button
-                text={t('cancel')}
-                size="large"
-                className={'popover-left'}
-                onClick={() => setDeleteDialogIsOpen(false)}
-              />
-              <Button
-                size="large"
-                text={t('deleteComment')}
-                intent="danger"
-                className={Classes.POPOVER_DISMISS}
-                onClick={() => void deleteComment()}
-              />
-            </>
-          }
-        />
-      </Dialog>
-      <div className="comment-content">
-        <div className="comment-header">
-          <H5 className="name">{props.comment.user.user}</H5>
-          <div className={classNames(Classes.TEXT_MUTED, 'date')}>
-            {dayjs(props.comment.date).locale(i18n.language).fromNow()}
-          </div>
-          {props.comment.editedDate && !mobile && (
-            <div className={classNames(Classes.TEXT_MUTED, 'date')}>
-              {t('edited', {
-                date: dayjs(props.comment.editedDate).locale(i18n.language).fromNow(),
-              })}
-            </div>
-          )}
-          {mobile && props.username === props.comment.user.user && (
-            <div className="more">
-              <PopoverNext
-                animation="minimal"
-                arrow={false}
-                content={mobileMorePopoverContent}
-                placement="left-start"
+    <Paper className="comment" withBorder p="sm">
+      <Group justify="space-between" wrap="nowrap" align="flex-start">
+        <Group gap="xs" align="baseline">
+          <Text fw={700}>{comment.user.user}</Text>
+          <Text size="sm" c="dimmed" className="date">
+            {fromNow(comment.date)}
+            {comment.editedDate && ` · ${t('edited', { date: fromNow(comment.editedDate) })}`}
+          </Text>
+        </Group>
+        {props.username === comment.user.user && !editing && (
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <ActionIcon
+                className="more"
+                variant="subtle"
+                color="gray"
+                aria-label={t('moreActions')}
                 disabled={!online}
               >
-                <Tooltip content={t('tooltipOffline')} disabled={online}>
-                  <AnchorButton
-                    variant="minimal"
-                    disabled={!online}
-                    icon="more"
-                    style={{ transform: 'rotate(90deg)' }}
-                  />
-                </Tooltip>
-              </PopoverNext>
-            </div>
-          )}
-        </div>
-        <div className="comment-text">
-          {isEditing ? (
-            <TextArea
-              className={Classes.EDITABLE_TEXT_INPUT}
-              autoFocus={true}
-              value={newText}
-              placeholder={t('editComment')}
-              fill={true}
-              onChange={(e) => {
-                const value = e.currentTarget.value;
-                setNewText(value);
-              }}
-            />
-          ) : (
-            props.comment.text
-          )}
-        </div>
-      </div>
-      {(hover || deleteOpen || isEditing) && (
-        <div className="comment-controls">
-          <Tooltip
-            content={t('tooltipOffline')}
-            disabled={online}
-            renderTarget={({ ref, ...tooltipProps }) => (
-              <div ref={ref} {...tooltipProps}>
-                <CommentControl
-                  isEditing={isEditing}
-                  enableEditing={() => {
-                    setNewText(props.comment.text);
-                    setIsEditing(true);
-                  }}
-                  disableEditing={() => setIsEditing(false)}
-                  deleteComment={deleteComment}
-                  deleteOpen={deleteOpen}
-                  setDeleteOpen={setDeleteOpen}
-                  saveComment={saveComment}
-                />
-              </div>
-            )}
+                <IconDotsVertical size={18} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown className="comment-menu">
+              <Menu.Item
+                leftSection={<IconPencil size={16} />}
+                onClick={() => {
+                  setText(comment.text);
+                  setEditing(true);
+                }}
+              >
+                {t('edit')}
+              </Menu.Item>
+              <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={confirmDelete}>
+                {t('delete')}
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        )}
+      </Group>
+      {editing ? (
+        <Stack gap="xs" mt="xs">
+          <Textarea
+            autosize
+            minRows={2}
+            autoFocus
+            value={text}
+            placeholder={t('editComment')}
+            onChange={(event) => setText(event.currentTarget.value)}
           />
-        </div>
+          <Group justify="flex-end" gap="xs">
+            <Button variant="default" onClick={() => setEditing(false)}>
+              {t('cancel')}
+            </Button>
+            <Button disabled={!online} onClick={() => void save()}>
+              {t('save')}
+            </Button>
+          </Group>
+        </Stack>
+      ) : (
+        <Text mt={4} className="comment-text">
+          {comment.text}
+        </Text>
       )}
-    </div>
+    </Paper>
   );
 }
 
-function NewComment(props: { username: string; recipeId: number }) {
-  const mobile = useMobile();
+function NewComment(props: { recipeId: number }) {
+  const [t] = useTranslation();
   const online = useOnline();
+  const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
+  const active = focused || text.trim().length > 0;
 
-  const [newText, setNewText] = useState('');
-  const [showControls, setShowControls] = useState(false);
-  const { t } = useTranslation();
-
-  const addComment = async () => {
-    if (newText.trim().length === 0) {
-      return;
-    }
-
-    setShowControls(false);
-    if (await recipesHandler.addComment(newText, props.recipeId)) {
+  const add = async () => {
+    if (await recipesHandler.addComment(text, props.recipeId)) {
       notify({ message: t('commentSaved'), intent: 'success' });
+      setText('');
     } else {
       notify({ message: t('commentNotSaved'), intent: 'warning' });
     }
-    setNewText('');
   };
 
-  const blurTimeout = useRef<number | undefined>(undefined);
-
   return (
-    <div className="comment">
-      <div className="comment-content">
-        <div className="comment-header">
-          <H5 className="name">{props.username}</H5>
-          <div className={classNames(Classes.TEXT_MUTED, 'date')}>{t('newComment')}</div>
-        </div>
-        <div className="comment-text">
-          <TextArea
-            className={Classes.EDITABLE_TEXT_INPUT}
-            value={newText}
-            placeholder={t('addComment')}
-            onFocus={() => setShowControls(true)}
-            onBlur={() => {
-              window.clearTimeout(blurTimeout.current);
-              blurTimeout.current = window.setTimeout(() => {
-                if (newText.trim().length === 0) {
-                  setShowControls(false);
-                }
-              }, 100);
-            }}
-            fill={true}
-            onChange={(e) => {
-              const value = e.currentTarget.value;
-              setNewText(value);
-            }}
-          />
-        </div>
-      </div>
-      {showControls && (
-        <div className="comment-controls">
-          <ButtonGroup vertical={!mobile} variant="minimal" alignText="right">
+    <Stack gap="xs" className="new-comment">
+      <Textarea
+        autosize
+        minRows={active ? 2 : 1}
+        value={text}
+        placeholder={t('addComment')}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChange={(event) => setText(event.currentTarget.value)}
+      />
+      {active && (
+        <Group justify="flex-end" gap="xs">
+          <Button
+            variant="default"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setText('')}
+          >
+            {t('cancel')}
+          </Button>
+          <Tooltip label={t('tooltipOffline')} disabled={online}>
             <Button
-              endIcon="undo"
-              text={t('cancel')}
-              onClick={() => {
-                setShowControls(false);
-                setNewText('');
-              }}
-            />
-            <Tooltip content={t('tooltipOffline')} disabled={online}>
-              <AnchorButton
-                endIcon="comment"
-                text={t('comment')}
-                disabled={newText.trim().length === 0 || !online}
-                intent="primary"
-                onClick={() => void addComment()}
-              />
-            </Tooltip>
-          </ButtonGroup>
-        </div>
+              disabled={text.trim().length === 0 || !online}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void add()}
+            >
+              {t('comment')}
+            </Button>
+          </Tooltip>
+        </Group>
       )}
-    </div>
+    </Stack>
   );
-}
-
-function compareComment(a: IComment, b: IComment) {
-  return -dayjs(a.date).diff(b.date);
 }
 
 interface IProps {
@@ -396,24 +190,23 @@ interface IProps {
 }
 
 export default function CommentSection(props: IProps) {
-  const mobile = useMobile();
-  const { t } = useTranslation();
+  const [t] = useTranslation();
+  const count = props.comments.length;
+  const sorted = props.comments.slice().sort((a, b) => -dayjs(a.date).diff(b.date));
   return (
-    <>
-      <div className="comment-section">
-        {mobile && <Divider />}
-        <H3 className="comment-count">
-          {props.comments.length === 0 && props.writeAccess
-            ? t('comments_0')
-            : props.comments.length === 1
-              ? t('comments_1')
-              : t('comments_plural', { count: props.comments.length })}
-        </H3>
-        {props.writeAccess && <NewComment username={props.username} recipeId={props.recipeId} />}
-        {props.comments.sort(compareComment).map((c) => (
-          <Comment comment={c} username={props.username} key={c.id} />
-        ))}
-      </div>
-    </>
+    <Stack gap="sm" className="comment-section" mt="xl">
+      <Divider />
+      <Title order={3} className="comment-count">
+        {count === 0 && props.writeAccess
+          ? t('comments_0')
+          : count === 1
+            ? t('comments_1')
+            : t('comments_plural', { count })}
+      </Title>
+      {props.writeAccess && <NewComment recipeId={props.recipeId} />}
+      {sorted.map((c) => (
+        <Comment comment={c} username={props.username} key={c.id} />
+      ))}
+    </Stack>
   );
 }

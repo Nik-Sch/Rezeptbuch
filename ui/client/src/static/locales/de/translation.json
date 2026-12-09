@@ -192,5 +192,13 @@
   "adminGroupHasUsers": "Die Gruppe hat noch Nutzer.",
   "adminListName": "Name",
   "adminExtendLink": "Auf 30 Tage verlängern",
-  "adminLinkExtended": "Der Link wurde verlängert."
+  "adminLinkExtended": "Der Link wurde verlängert.",
+  "title": "Titel",
+  "category": "Kategorie",
+  "reorderLine": "Ziehen zum Sortieren",
+  "removeLine": "Zeile entfernen",
+  "moreActions": "Weitere Aktionen",
+  "gallery": "Galerie",
+  "showThumbnails": "Vorschaubilder zeigen",
+  "hideThumbnails": "Vorschaubilder ausblenden"
 }

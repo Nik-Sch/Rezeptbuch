@@ -58,23 +58,64 @@ test.describe('mobile - authed', () => {
     });
   });
 
-  // Site 3 — comment more-menu popover (mobile only): the seeded comment is
-  // owned by the test user, so the rotated "more" button is shown.
-  test('visual: comment more-menu popover', async ({ page }) => {
+  // the seeded comment belongs to the test user, so it has the actions menu
+  test('visual: comment actions menu', async ({ page }) => {
     await page.goto('/');
     await page.getByText(IMAGED_RECIPE_TITLE).click();
     await expect(page).toHaveURL(/\/recipes\/\d+$/);
 
-    await page.locator('.comment .more').getByRole('button').first().click();
-    const popover = page.locator('.bp6-popover').last();
-    await expect(popover.getByRole('button', { name: 'Edit' })).toBeVisible();
-    // Element-level screenshot of the popover (content + lack of arrow) — a full-page
-    // shot renders the portaled popover at the origin in headless Chromium.
-    await expect(popover).toHaveScreenshot('mobile-popover-comment-more.png');
+    await page.locator('.comment .more').first().click();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+    await expect(menu).toHaveScreenshot('mobile-comment-menu.png');
   });
 
-  // Note: the description autocomplete popover is covered by the desktop spec
-  // (same PopoverNext component); no separate mobile case to avoid duplicating it.
+  test('line editor: Enter splits, Backspace removes, paste adds lines', async ({ page }) => {
+    await page.goto('/');
+    await page.getByText('E2E Tomato Soup').click();
+    await expect(page).toHaveURL(/\/recipes\/\d+$/);
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Edit recipe' }).click();
+      await expect(page.locator('.ingredients-edit')).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15000 });
+
+    const editor = page.locator('.ingredients-edit');
+    const lines = editor.locator('input:not(.line-add input)');
+    const values = () => lines.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    const before = await values();
+
+    await lines.first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Sauce:');
+    await expect.poll(values).toEqual([before[0], 'Sauce:', ...before.slice(1)]);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('salt');
+
+    await expect(page).toHaveScreenshot('mobile-line-editor.png', {
+      mask: [page.locator('.recipe-date')],
+    });
+
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await expect.poll(values).toEqual([before[0], 'Sauce:', ...before.slice(1)]);
+    await expect(lines.nth(1)).toBeFocused();
+
+    await editor.locator('.line-add input').click();
+    await page.evaluate(() => {
+      const data = new DataTransfer();
+      data.setData('text', 'pepper\nbasil\n');
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+    await expect.poll(values).toEqual([before[0], 'Sauce:', ...before.slice(1), 'pepper', 'basil']);
+  });
+
+  // the description autocomplete is covered by the desktop overlays spec
 
   test('menu drawer opens and dark-mode toggle works', async ({ page }) => {
     await page.goto('/');
