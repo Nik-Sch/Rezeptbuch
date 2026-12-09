@@ -32,6 +32,22 @@ test.describe('mobile - authed', () => {
     });
   });
 
+  test('filter drawer opens from the header', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
+
+    await page.locator('.open-filter').click();
+    const drawer = page.getByRole('dialog', { name: 'Filter and Sort' });
+    await expect(drawer.locator('.filter-categories')).toBeVisible();
+    await expect(drawer.locator('.sort-recipes')).toBeVisible();
+    await expect(page).toHaveScreenshot('mobile-filter-drawer.png', {
+      mask: [page.locator('.recipe-date')],
+    });
+
+    await drawer.getByRole('button', { name: 'Ok' }).click();
+    await expect(drawer).toBeHidden();
+  });
+
   test('opens a recipe from the list', async ({ page }) => {
     await page.goto('/');
     await page.getByText('E2E Chocolate Cake').click();

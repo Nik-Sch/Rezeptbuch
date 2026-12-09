@@ -1,0 +1,99 @@
+/* phones: title on top, thumbnail + text below; wider: thumbnail | title + category / text + date */
+/* `a.` keeps Blueprint's global link colour off the row */
+a.item {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 150px;
+  grid-template-areas:
+    'thumb title category'
+    'thumb desc date';
+  column-gap: 20px;
+  row-gap: 8px;
+  padding: 20px;
+  color: var(--mantine-color-text);
+  text-decoration: none;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+
+  &:hover {
+    color: var(--mantine-color-text);
+    text-decoration: none;
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    grid-template-columns: 110px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    height: auto;
+    grid-template-areas:
+      'title title'
+      'thumb desc'
+      'thumb category';
+    padding: 20px 0;
+  }
+}
+
+.thumb {
+  grid-area: thumb;
+  width: 110px;
+  height: 110px;
+  border-radius: var(--mantine-radius-sm);
+  object-fit: cover;
+}
+
+.title {
+  grid-area: title;
+  margin: 0;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    white-space: nowrap;
+  }
+}
+
+.category {
+  grid-area: category;
+  margin: 0;
+  font-style: italic;
+  font-weight: 600;
+  justify-self: end;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    align-self: end;
+    max-width: 100%;
+  }
+}
+
+.description {
+  grid-area: desc;
+  margin: 0;
+  align-self: end;
+  white-space: pre-wrap;
+  line-height: 1.2;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    align-self: start;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+  }
+}
+
+.date {
+  grid-area: date;
+  margin: 0;
+  align-self: end;
+  justify-self: end;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    display: none;
+  }
+}

@@ -1,0 +1,16 @@
+.empty {
+  margin: 20px auto;
+  text-align: center;
+  padding: 0 25px;
+}
+
+.list {
+  position: relative;
+}
+
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}

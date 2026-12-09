@@ -33,6 +33,8 @@
   "description": "Description",
   "newRecipe": "Add a new recipe",
   "filterForCategories": "Filter for categories...",
+  "clearSearch": "Clear search",
+  "sortDirection": "Reverse order",
   "searchRecipe": "Search recipes...",
   "sortDate": "Sort by date",
   "sortTitle": "Sort by title",

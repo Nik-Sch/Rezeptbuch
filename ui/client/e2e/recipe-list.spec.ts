@@ -47,6 +47,22 @@ test.describe('recipe list', () => {
     await expect(page.getByText('E2E Tomato Soup')).toHaveCount(0);
   });
 
+  test('sorts by title and reverses the order', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
+
+    await page.locator('.sort-recipes input:not([type="hidden"])').click();
+    await page.getByRole('option', { name: 'Sort by title' }).click();
+    const titles = page.locator('.recipe-list-item h3');
+    const sorted = (await titles.allTextContents()).toSorted((a, b) =>
+      a.toLowerCase().localeCompare(b.toLowerCase()),
+    );
+    await expect(titles).toHaveText(sorted);
+
+    await page.getByRole('button', { name: 'Reverse order' }).click();
+    await expect(titles).toHaveText(sorted.toReversed());
+  });
+
   test('visual: recipe list', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();

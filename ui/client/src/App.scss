@@ -39,6 +39,18 @@ button::-moz-focus-inner {
   max-width: unset;
 }
 
+// Blueprint's unlayered link colour beats Mantine's layered styles on link-rendered components
+a.mantine-Button-root:not([data-disabled]),
+a.mantine-Button-root:not([data-disabled]):hover {
+  color: var(--button-color, var(--mantine-color-white));
+  text-decoration: none;
+}
+a.mantine-ActionIcon-root:not([data-disabled]),
+a.mantine-ActionIcon-root:not([data-disabled]):hover {
+  color: var(--ai-color, var(--mantine-color-white));
+  text-decoration: none;
+}
+
 // Blueprint overlays above the AppShell (z-index 100), below Mantine's overlays
 .#{bp.$ns}-portal {
   z-index: 150;
