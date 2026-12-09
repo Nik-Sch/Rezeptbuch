@@ -60,14 +60,10 @@ services:
       redis:
         condition: service_started
 
-  # Placeholder so the proxy's `ui`/`ui-beta` upstreams resolve; the real client is
+  # Placeholder so the proxy's `ui` upstream resolves; the real client is
   # served by Vite in CI, so this only needs to listen on :80.
   ui:
     image: nginx:alpine
-    networks:
-      default:
-        aliases:
-          - ui-beta
 
   rezeptbuch:
     image: rezeptbuch-rezeptbuch:latest
