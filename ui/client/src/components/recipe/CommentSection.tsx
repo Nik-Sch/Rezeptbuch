@@ -23,7 +23,7 @@ import 'dayjs/locale/de';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import i18n from '../../util/i18n';
-import { AppToasterTop } from '../../util/toaster';
+import { notify } from '../../util/notify';
 import { useMobile, useOnline } from '../helpers/CustomHooks';
 
 dayjs.extend(localizedFormat);
@@ -135,20 +135,20 @@ function Comment(props: ICommentProps) {
 
   const deleteComment = async () => {
     if (await recipesHandler.deleteComment(props.comment)) {
-      AppToasterTop.show({ message: t('commentDeleted'), intent: 'success' });
+      notify({ message: t('commentDeleted'), intent: 'success' });
     } else {
-      AppToasterTop.show({ message: t('commentNotDeleted'), intent: 'warning' });
+      notify({ message: t('commentNotDeleted'), intent: 'warning' });
     }
     setDeleteDialogIsOpen(false);
   };
 
   const saveComment = async () => {
     if (newText === props.comment.text) {
-      AppToasterTop.show({ message: t('commentNotModified') });
+      notify({ message: t('commentNotModified') });
     } else if (await recipesHandler.updateComment({ ...props.comment, text: newText })) {
-      AppToasterTop.show({ message: t('commentSaved'), intent: 'success' });
+      notify({ message: t('commentSaved'), intent: 'success' });
     } else {
-      AppToasterTop.show({ message: t('commentNotSaved'), intent: 'warning' });
+      notify({ message: t('commentNotSaved'), intent: 'warning' });
     }
     setIsEditing(false);
   };
@@ -319,9 +319,9 @@ function NewComment(props: { username: string; recipeId: number }) {
 
     setShowControls(false);
     if (await recipesHandler.addComment(newText, props.recipeId)) {
-      AppToasterTop.show({ message: t('commentSaved'), intent: 'success' });
+      notify({ message: t('commentSaved'), intent: 'success' });
     } else {
-      AppToasterTop.show({ message: t('commentNotSaved'), intent: 'warning' });
+      notify({ message: t('commentNotSaved'), intent: 'warning' });
     }
     setNewText('');
   };

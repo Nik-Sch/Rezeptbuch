@@ -4,7 +4,7 @@ import recipesHandler, { ICategory, IRecipe } from '../../util/Network';
 import React, { useState, useEffect } from 'react';
 import { MenuItem, Button } from '@blueprintjs/core';
 import { useTranslation } from 'react-i18next';
-import { AppToasterTop } from '../../util/toaster';
+import { notify } from '../../util/notify';
 
 interface IProps {
   disabled?: boolean;
@@ -50,13 +50,13 @@ export function CategorySelect(props: IProps) {
     if (item.id === -1) {
       const category = await recipesHandler.addCategory(item.name);
       if (category) {
-        AppToasterTop.show({ message: t('createdCategory'), intent: 'success' });
+        notify({ message: t('createdCategory'), intent: 'success' });
         const newCategories = categories.slice();
         newCategories.push(category);
         setCategories(newCategories);
         props.onCategorySelected(category);
       } else {
-        AppToasterTop.show({ message: t('createdCategoryError'), intent: 'danger' });
+        notify({ message: t('createdCategoryError'), intent: 'danger' });
       }
     } else {
       props.onCategorySelected(item);

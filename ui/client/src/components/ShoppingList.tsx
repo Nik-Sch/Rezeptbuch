@@ -49,7 +49,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Select } from '@blueprintjs/select';
 import { useNavigate, useParams } from 'react-router-dom';
 import { shareLink } from './recipe/ShareButton';
-import { AppToasterTop } from '../util/toaster';
+import { notify } from '../util/notify';
 
 export interface IShoppingItem {
   text: string;
@@ -616,10 +616,11 @@ export default function ShoppingList(props: IDarkThemeProps) {
                 },
               }),
             );
-            AppToasterTop.show(
-              { message: t('migratedShoppingLists'), intent: 'primary' },
-              'shoppingListMigration',
-            );
+            notify({
+              id: 'shoppingListMigration',
+              message: t('migratedShoppingLists'),
+              intent: 'primary',
+            });
           } else {
             setState((state) => update(state, { version: { $set: 1 } }));
           }
@@ -930,9 +931,9 @@ export default function ShoppingList(props: IDarkThemeProps) {
     const link = getShoppingListShareLink(state.active, state.lists[state.active].name);
     try {
       await navigator.clipboard.writeText(link);
-      AppToasterTop.show({ message: t('linkCopied') });
+      notify({ message: t('linkCopied') });
     } catch {
-      AppToasterTop.show({ message: t('linkDidntCopied'), intent: 'warning' });
+      notify({ message: t('linkDidntCopied'), intent: 'warning' });
     }
   };
 

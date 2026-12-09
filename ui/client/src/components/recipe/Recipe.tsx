@@ -29,7 +29,7 @@ import {
   DialogBody,
 } from '@blueprintjs/core';
 
-import { AppToasterTop } from '../../util/toaster';
+import { notify } from '../../util/notify';
 import { useTranslation } from 'react-i18next';
 import { CategorySuggest } from '../helpers/CategorySuggest';
 import MobileHeader from '../MobileHeader';
@@ -167,11 +167,11 @@ export default function Recipe(props: IDarkThemeProps) {
 
   const saveRecipe = async () => {
     if (!verifyRecipe(recipe)) {
-      AppToasterTop.show({ message: t('minimalRecipe'), intent: 'danger' });
+      notify({ message: t('minimalRecipe'), intent: 'danger' });
       return;
     }
     if (!state.dirty) {
-      AppToasterTop.show({ message: t('recipeNotModified'), intent: 'primary' });
+      notify({ message: t('recipeNotModified'), intent: 'primary' });
       setState((state) => ({ ...state, editing: false }));
       return;
     }
@@ -207,19 +207,19 @@ export default function Recipe(props: IDarkThemeProps) {
         // recipe would otherwise stay stuck in the editor after navigating to it.
         setState((state) => ({ ...state, editing: false, dirty: false }));
         void navigate(`/recipes/${newId}`);
-        AppToasterTop.show({ message: t('recipeCreated'), intent: 'success' });
+        notify({ message: t('recipeCreated'), intent: 'success' });
       } else {
-        AppToasterTop.show({ message: t('recipeCreatedError'), intent: 'success' });
+        notify({ message: t('recipeCreatedError'), intent: 'danger' });
       }
       return;
     }
 
     if ((await recipesHandler.updateRecipe(newRecipe)) === true) {
       deleteUnsavedUploads(recipe.images);
-      AppToasterTop.show({ message: t('recipeSaved'), intent: 'success' });
+      notify({ message: t('recipeSaved'), intent: 'success' });
       setState((state) => ({ ...state, editing: false, dirty: false }));
     } else {
-      AppToasterTop.show({ message: t('recipeSaveError'), intent: 'warning' });
+      notify({ message: t('recipeSaveError'), intent: 'warning' });
     }
   };
 
@@ -248,7 +248,7 @@ export default function Recipe(props: IDarkThemeProps) {
       const r = recipesHandler.getRecipeOnce(recipe.id);
       if (typeof r === 'undefined') {
         console.debug('recipe not found, deleted? Dunno what to do.');
-        AppToasterTop.show({ message: 'Something unexpected happend.', intent: 'danger' });
+        notify({ message: 'Something unexpected happend.', intent: 'danger' });
         setTimeout(() => navigate('/'), 0);
         return;
       }
@@ -275,10 +275,10 @@ export default function Recipe(props: IDarkThemeProps) {
       if (mobile) {
         setMobileDeleteIsOpen(false);
       }
-      AppToasterTop.show({ message: t('recipeDeleted'), intent: 'success' });
+      notify({ message: t('recipeDeleted'), intent: 'success' });
       void navigate('/');
     } else {
-      AppToasterTop.show({ message: t('recipeNotDeleted'), intent: 'warning' });
+      notify({ message: t('recipeNotDeleted'), intent: 'warning' });
     }
   };
 

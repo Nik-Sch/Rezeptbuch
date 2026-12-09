@@ -30,6 +30,8 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'service-worker.ts',
+      // public/manifest.json is the app manifest
+      manifest: false,
     }),
   ],
   server: {

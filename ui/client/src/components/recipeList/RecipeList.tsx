@@ -34,7 +34,8 @@ import {
   sessionStorageFilteredUsers,
   sessionStorageScrollPosition,
 } from '../../util/StorageKeys';
-import { AppToasterBottom } from '../../util/toaster';
+import { notify } from '../../util/notify';
+import { Button as MantineButton, Stack } from '@mantine/core';
 import { List } from 'react-virtualized';
 import i18n from '../../util/i18n';
 import { CategoryMultiSelect } from '../helpers/CategoryMultiSelect';
@@ -46,23 +47,22 @@ const sortOptions: ISort[] = [
 ];
 
 function onServiceWorkerSuccess() {
-  AppToasterBottom.show({
-    message: i18n.t('offline'),
-    intent: 'none',
-    timeout: 7500,
-  });
+  notify({ message: i18n.t('offline'), position: 'bottom-center', autoClose: 7500 });
 }
 
 function onServiceWorkerUpdate() {
-  AppToasterBottom.show({
-    message: i18n.t('newVersion'),
+  notify({
+    message: (
+      <Stack gap="xs" align="flex-start">
+        {i18n.t('newVersion')}
+        <MantineButton size="compact-sm" variant="light" onClick={() => window.location.reload()}>
+          {i18n.t('updateNow')}
+        </MantineButton>
+      </Stack>
+    ),
     intent: 'primary',
-    icon: 'updated',
-    action: {
-      onClick: () => window.location.reload(),
-      text: i18n.t('updateNow'),
-    },
-    timeout: 10000,
+    position: 'bottom-center',
+    autoClose: 10000,
   });
 }
 

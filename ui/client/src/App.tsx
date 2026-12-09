@@ -17,13 +17,13 @@ import recipesHandler, {
   IRecipe,
   IUser,
 } from './util/Network';
-import { usePersistentState, useMobile } from './components/helpers/CustomHooks';
-import { localStorageDarkTheme } from './util/StorageKeys';
+import { useMobile } from './components/helpers/CustomHooks';
+import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import MobileHeader from './components/MobileHeader';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { AppToasterTop } from './util/toaster';
+import { notify } from './util/notify';
 import SideMenu, { INavigationLink } from './components/SideMenu';
 import { reportVisit } from './util/analytics';
 
@@ -33,14 +33,6 @@ const UniqueRecipe = lazy(() => import('./components/recipe/UniqueRecipe'));
 const ShoppingList = lazy(() => import('./components/ShoppingList'));
 const LoginPage = lazy(() => import('./components/LoginPage'));
 const Admin = lazy(() => import('./components/admin/Admin'));
-
-function changeThemeClass(darkTheme: boolean) {
-  if (darkTheme) {
-    document.body.classList.add(Classes.DARK);
-  } else {
-    document.body.classList.remove(Classes.DARK);
-  }
-}
 
 export interface IDarkThemeProps {
   darkTheme: boolean;
@@ -93,16 +85,15 @@ function Fallback(props: IDarkThemeProps) {
 function App() {
   const [t] = useTranslation();
 
-  const [darkTheme, setDarkTheme] = usePersistentState(
-    window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
-    localStorageDarkTheme,
-  );
-  const handleThemeChange = (theme: boolean) => {
-    changeThemeClass(theme);
-    setDarkTheme(theme);
-  };
+  const { setColorScheme } = useMantineColorScheme();
+  const darkTheme = useComputedColorScheme('light') === 'dark';
+  const handleThemeChange = (theme: boolean) => setColorScheme(theme ? 'dark' : 'light');
+  // Blueprint components follow the body class until they are all migrated
   useEffect(() => {
-    changeThemeClass(darkTheme);
+    document.body.classList.toggle(Classes.DARK, darkTheme);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', darkTheme ? '#404854' : '#ffffff');
   }, [darkTheme]);
 
   const [authenticated, setAuthenticated] = useState(typeof getUserInfo() !== 'undefined');
@@ -114,7 +105,7 @@ function App() {
       loggedIn: boolean,
     ) => {
       if (authenticated && !loggedIn) {
-        AppToasterTop.show({ message: t('loggedOut'), intent: 'danger' });
+        notify({ message: t('loggedOut'), intent: 'danger' });
       }
       setAuthenticated(loggedIn);
     };
