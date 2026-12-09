@@ -1,0 +1,10 @@
+.main-content {
+  margin-top: 40px;
+  max-width: 960px;
+  padding: 0 20px;
+
+  @media (max-width: $mantine-breakpoint-md) {
+    margin-top: 10px;
+    max-width: unset;
+  }
+}

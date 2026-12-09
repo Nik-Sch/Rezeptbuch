@@ -7,14 +7,14 @@ test.describe('app chrome', () => {
   test('colour-scheme control switches dark and light', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
-    await expect(page.locator('body')).not.toHaveClass(/dark/);
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
 
     await page.locator('.settings .color-scheme-control label', { hasText: 'Dark' }).click();
-    await expect(page.locator('body')).toHaveClass(/dark/);
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
 
     await page.locator('.settings .color-scheme-control label', { hasText: 'Light' }).click();
-    await expect(page.locator('body')).not.toHaveClass(/dark/);
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
   });
 
   test('language switch updates the persisted language', async ({ page }) => {
@@ -34,7 +34,7 @@ test.describe('app chrome', () => {
     await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
 
     await page.locator('.settings .color-scheme-control label', { hasText: 'Dark' }).click();
-    await expect(page.locator('body')).toHaveClass(/dark/);
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
     await expect(page).toHaveScreenshot('recipe-list-dark.png', {
       mask: [page.locator('.recipe-date')],
     });

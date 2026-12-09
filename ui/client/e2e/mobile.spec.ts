@@ -120,11 +120,11 @@ test.describe('mobile - authed', () => {
   test('menu drawer opens and dark-mode toggle works', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
-    await expect(page.locator('body')).not.toHaveClass(/dark/);
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
 
     await page.locator('.menu-burger').click();
     await page.locator('.settings .color-scheme-control label', { hasText: 'Dark' }).click();
-    await expect(page.locator('body')).toHaveClass(/dark/);
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
 
     await expect(page).toHaveScreenshot('mobile-menu-dark.png', {
       mask: [page.locator('.recipe-date')],
