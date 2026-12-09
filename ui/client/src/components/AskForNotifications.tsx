@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Callout, H4, Button } from '@blueprintjs/core';
+import { Alert, Button } from '@mantine/core';
+import { IconBell, IconBellRinging } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { subscribeUser, useSWSubscribed } from '../serviceWorkerRegistration';
 import { usePersistentState } from './helpers/CustomHooks';
-
-import './AskForNotifications.scss';
 
 export default function AskForNotifications() {
   const [t] = useTranslation();
@@ -57,29 +56,32 @@ export default function AskForNotifications() {
   }
 
   return (
-    <>
-      <Callout intent="primary" icon="notifications" className="notification-asker">
-        <div className="title-wrapper">
-          <H4>{t('askNotificationsTitle')}</H4>
-          <Button variant="minimal" icon="cross" onClick={() => setDenied(true)} />
-        </div>
-        <Button
-          text={t('askNotifications')}
-          variant="minimal"
-          size="large"
-          intent="success"
-          endIcon="notifications-updated"
-          onClick={() => {
-            void (async () => {
-              const success = await subscribeUser();
-              console.log(`[afn] subscribe success: ${success}`);
-              if (!success) {
-                setShowing(false);
-              }
-            })();
-          }}
-        />
-      </Callout>
-    </>
+    <Alert
+      className="notification-asker"
+      color="blue"
+      icon={<IconBell size={20} />}
+      title={t('askNotificationsTitle')}
+      withCloseButton
+      closeButtonLabel={t('close')}
+      onClose={() => setDenied(true)}
+      mb="md"
+    >
+      <Button
+        variant="light"
+        color="green"
+        rightSection={<IconBellRinging size={16} />}
+        onClick={() => {
+          void (async () => {
+            const success = await subscribeUser();
+            console.log(`[afn] subscribe success: ${success}`);
+            if (!success) {
+              setShowing(false);
+            }
+          })();
+        }}
+      >
+        {t('askNotifications')}
+      </Button>
+    </Alert>
   );
 }

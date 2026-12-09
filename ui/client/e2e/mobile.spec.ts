@@ -14,8 +14,8 @@ test.describe('mobile - public', () => {
 
   test('public shopping list renders', async ({ page }) => {
     await page.goto(`/shoppingLists/${SEED_LIST_KEY}/${encodeURIComponent(SEED_LIST_NAME)}`);
-    await expect(page.getByText('Milk')).toBeVisible();
-    await expect(page.getByText('Eggs')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Milk' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Eggs' })).toBeVisible();
     await expect(page).toHaveScreenshot('mobile-shopping-list-public.png');
   });
 });
