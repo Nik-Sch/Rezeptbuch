@@ -1,0 +1,79 @@
+/* phones: images on top, one column; wider: text | images */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  grid-template-areas:
+    'head head'
+    'text images'
+    'desc desc';
+  gap: var(--mantine-spacing-lg) var(--mantine-spacing-xl);
+
+  &[data-no-images] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'text'
+      'desc';
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'images'
+      'head'
+      'text'
+      'desc';
+  }
+}
+
+.head {
+  grid-area: head;
+}
+
+.text {
+  grid-area: text;
+}
+
+.images {
+  grid-area: images;
+}
+
+.desc {
+  grid-area: desc;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ingredients {
+  margin: 0;
+  padding-inline-start: 1.25em;
+
+  li {
+    padding-block: 2px;
+  }
+
+  li[data-heading] {
+    list-style: none;
+    margin-inline-start: -1.25em;
+    margin-top: var(--mantine-spacing-xs);
+    font-weight: 700;
+  }
+}
+
+.description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.url {
+  overflow-wrap: anywhere;
+}
+
+.urlIcon {
+  margin-inline-start: 4px;
+  vertical-align: -2px;
+}

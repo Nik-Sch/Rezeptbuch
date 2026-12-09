@@ -68,7 +68,7 @@ test.describe('recipe detail', () => {
 
       const layout = await page.evaluate(() => {
         const round = (n: number) => Math.round(n);
-        const content = document.querySelector('.title-wrapper > .title .bp6-editable-text-content');
+        const content = document.querySelector('.title-wrapper .title');
         const editContainer = document.querySelector('.edit-container');
         const recipe = document.querySelector('.recipe');
         return {
@@ -77,9 +77,13 @@ test.describe('recipe detail', () => {
           clippedX: content ? content.scrollWidth > content.clientWidth + 1 : true,
           clippedY: content ? content.scrollHeight > content.clientHeight + 1 : true,
           // the buttons must not spill past the recipe's right edge
-          overflow: editContainer && recipe
-            ? round(editContainer.getBoundingClientRect().right - recipe.getBoundingClientRect().right)
-            : 999,
+          overflow:
+            editContainer && recipe
+              ? round(
+                  editContainer.getBoundingClientRect().right -
+                    recipe.getBoundingClientRect().right,
+                )
+              : 999,
         };
       });
 

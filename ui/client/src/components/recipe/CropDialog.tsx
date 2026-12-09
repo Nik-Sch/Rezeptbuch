@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Dialog, DialogBody, DialogFooter, Spinner } from '@blueprintjs/core';
+import { ActionIcon, Button, Center, Group, Loader, Modal } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconRotate2, IconRotateClockwise2 } from '@tabler/icons-react';
 import ReactCrop, { PercentCrop } from 'react-image-crop';
-import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { imageUrl } from '../helpers/Image';
-import { useMobile } from '../helpers/CustomHooks';
 import { notify } from '../../util/notify';
 import recipesHandler, { ICropArea } from '../../util/Network';
 
 import 'react-image-crop/dist/ReactCrop.css';
-import './CropDialog.scss';
+import classes from './CropDialog.module.css';
 
 const PREVIEW_SIZE = 2000;
 const FULL: PercentCrop = { unit: '%', x: 0, y: 0, width: 100, height: 100 };
@@ -28,7 +28,7 @@ interface ICropDialogProps {
 /** Crops and rotates an image into a new one on the api; mount it per image (key). */
 export function CropDialog(props: ICropDialogProps) {
   const [t] = useTranslation();
-  const mobile = useMobile();
+  const phone = useMediaQuery('(max-width: 47.99em)');
   const [preview, setPreview] = useState<HTMLImageElement>();
   const [quarterTurns, setQuarterTurns] = useState(0);
   // percent of the rotated image
@@ -86,56 +86,62 @@ export function CropDialog(props: ICropDialogProps) {
   };
 
   return (
-    <Dialog
-      isOpen={true}
-      title={t('cropImage')}
+    <Modal
+      opened
       onClose={props.onClose}
-      className={classNames('crop-dialog', { mobile })}
+      title={t('cropImage')}
+      size="xl"
+      fullScreen={phone}
+      className="crop-dialog"
     >
-      <DialogBody>
-        <div className="crop-area">
-          {!preview && <Spinner />}
-          <ReactCrop
-            className={classNames({ hidden: !preview })}
-            crop={crop}
-            onChange={(_, percent) => setCrop(percent)}
-            keepSelection
-            ruleOfThirds
-          >
-            <canvas ref={canvas} />
-          </ReactCrop>
-        </div>
-        <div className="crop-controls">
-          <Button
-            variant="minimal"
-            icon="image-rotate-left"
-            title={t('rotateLeft')}
-            aria-label={t('rotateLeft')}
-            onClick={() => turn(3)}
-          />
-          <Button
-            variant="minimal"
-            icon="image-rotate-right"
-            title={t('rotateRight')}
-            aria-label={t('rotateRight')}
-            onClick={() => turn(1)}
-          />
-        </div>
-      </DialogBody>
-      <DialogFooter
-        actions={
-          <>
-            <Button text={t('cancel')} onClick={props.onClose} />
-            <Button
-              intent="primary"
-              text={t('apply')}
-              loading={saving}
-              disabled={!preview || !crop.width || !crop.height}
-              onClick={() => void apply()}
-            />
-          </>
-        }
-      />
-    </Dialog>
+      <div className={classes.area}>
+        {!preview && (
+          <Center>
+            <Loader />
+          </Center>
+        )}
+        <ReactCrop
+          className={`${classes.crop} ${preview ? '' : classes.hidden}`}
+          crop={crop}
+          onChange={(_, percent) => setCrop(percent)}
+          keepSelection
+          ruleOfThirds
+        >
+          <canvas ref={canvas} />
+        </ReactCrop>
+      </div>
+      <Group justify="center" gap="xs" mt="sm">
+        <ActionIcon
+          variant="default"
+          size="lg"
+          title={t('rotateLeft')}
+          aria-label={t('rotateLeft')}
+          onClick={() => turn(3)}
+        >
+          <IconRotate2 size={20} />
+        </ActionIcon>
+        <ActionIcon
+          variant="default"
+          size="lg"
+          title={t('rotateRight')}
+          aria-label={t('rotateRight')}
+          onClick={() => turn(1)}
+        >
+          <IconRotateClockwise2 size={20} />
+        </ActionIcon>
+      </Group>
+      <Group justify="flex-end" gap="xs" mt="md">
+        <Button variant="default" onClick={props.onClose}>
+          {t('cancel')}
+        </Button>
+        <Button
+          loading={saving}
+          disabled={!preview || !crop.width || !crop.height}
+          onClick={() => void apply()}
+        >
+          {t('apply')}
+        </Button>
+      </Group>
+    </Modal>
   );
 }

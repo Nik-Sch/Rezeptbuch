@@ -1,0 +1,32 @@
+.line {
+  padding-block: 2px;
+
+  &[data-dragging] {
+    background-color: var(--mantine-color-body);
+    box-shadow: var(--mantine-shadow-md);
+    border-radius: var(--mantine-radius-sm);
+  }
+}
+
+.handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+}
+
+.heading {
+  font-weight: 700;
+}
+
+.addIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}

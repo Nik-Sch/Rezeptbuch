@@ -1,6 +1,8 @@
 import React, { Suspense } from 'react';
 import '@mantine/core/styles.layer.css';
 import '@mantine/notifications/styles.layer.css';
+import '@mantine/carousel/styles.layer.css';
+import '@mantine/lightbox/styles.layer.css';
 import './index.css';
 // unlayered, so it wins over Mantine's layered styles while both are loaded
 import '@blueprintjs/core/lib/css/blueprint.css';

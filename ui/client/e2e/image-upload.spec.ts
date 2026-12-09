@@ -154,21 +154,25 @@ test.describe('recipe images', () => {
     await expect(thumbnails).toHaveCount(2);
     await thumbnails.nth(1).click();
 
-    const dialog = page.locator('.image-dialog');
-    await expect(dialog).toBeVisible();
-    await expect(dialog.locator('.carousel-dots .dot').nth(1)).toHaveClass(/active/);
-    await page.keyboard.press('ArrowLeft');
-    await expect(dialog.locator('.carousel-dots .dot').nth(0)).toHaveClass(/active/);
+    const dialog = page.getByRole('dialog', { name: 'Gallery' });
+    const counter = dialog.locator('.mantine-Lightbox-counter');
+    await expect(counter).toHaveText('2 / 2');
+    await dialog.getByRole('button', { name: 'Previous image' }).click();
+    await expect(counter).toHaveText('1 / 2');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
     await thumbnails.nth(0).click();
-    await page.getByRole('button', { name: 'Close' }).click();
+    await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toBeHidden();
 
-    // next to the image, inside the dialog
+    // next to the image
     await thumbnails.nth(0).click();
-    await dialog.click({ position: { x: 20, y: 200 } });
+    await expect(counter).toHaveText('1 / 2');
+    await dialog
+      .locator('.mantine-Lightbox-slide')
+      .first()
+      .click({ position: { x: 20, y: 20 } });
     await expect(dialog).toBeHidden();
   });
 });

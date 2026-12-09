@@ -1,0 +1,90 @@
+.mainImage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--mantine-radius-md);
+  cursor: pointer;
+}
+
+/* phones: the carousel spans the screen edge to edge */
+.banner {
+  margin-inline: calc(-1 * var(--app-page-padding, 20px));
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+}
+
+.strip {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  margin-top: var(--mantine-spacing-xs);
+  padding-block: 4px;
+  overflow-x: auto;
+
+  &[data-editable] .thumbnail img {
+    cursor: grab;
+  }
+}
+
+.thumbnail {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: var(--mantine-radius-sm);
+  }
+
+  &[data-main] img {
+    outline: 3px solid var(--mantine-primary-color-filled);
+    outline-offset: -3px;
+  }
+
+  &[data-dragging] img {
+    box-shadow: var(--mantine-shadow-lg);
+  }
+}
+
+.action {
+  position: absolute;
+  top: 4px;
+
+  &[data-side='start'] {
+    left: 4px;
+  }
+
+  &[data-side='end'] {
+    right: 4px;
+  }
+}
+
+.add {
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+
+.dropZone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-md);
+  border: 2px dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+}
+
+.dragOver {
+  border: 2px dashed var(--mantine-primary-color-filled);
+  border-radius: var(--mantine-radius-md);
+}

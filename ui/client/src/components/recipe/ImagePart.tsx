@@ -1,16 +1,18 @@
-import React, { useState } from 'react';
-import { Button, Classes, Dialog } from '@blueprintjs/core';
-import { MyImage } from '../helpers/Image';
+import { useState } from 'react';
+import { Box, Button, FileButton, Text } from '@mantine/core';
+import { Carousel } from '@mantine/carousel';
+import { Lightbox } from '@mantine/lightbox';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconPhotoPlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { MyFileInput } from '../helpers/MyFileInput';
-import classNames from 'classnames';
-
-import './ImagePart.scss';
-import { useMobile, useWindowDimensions } from '../helpers/CustomHooks';
-import { ImageCarousel } from './ImageCarousel';
+import { imageUrl, MyImage } from '../helpers/Image';
 import { ImageStrip } from './ImageStrip';
 import { CropDialog } from './CropDialog';
 import { MAX_RECIPE_IMAGES, useImageUpload } from './useImageUpload';
+import classes from './Images.module.css';
+
+const MAIN_SIZE = 480;
+const LIGHTBOX_SIZE = 2000;
 
 export interface IImagePartProps {
   /** the first image is the main image */
@@ -25,11 +27,11 @@ export interface IImagePartProps {
 const unique = (images: string[]) => [...new Set(images)];
 
 export default function ImagePart(props: IImagePartProps) {
-  const mobile = useMobile();
   const [t] = useTranslation();
-  const { width, height } = useWindowDimensions();
+  const phone = useMediaQuery('(max-width: 47.99em)', undefined, {
+    getInitialValueInEffect: false,
+  });
   const upload = useImageUpload();
-
   const [lightboxIndex, setLightboxIndex] = useState<number>();
   const [dragOver, setDragOver] = useState(false);
   const [cropping, setCropping] = useState<string>();
@@ -44,17 +46,6 @@ export default function ImagePart(props: IImagePartProps) {
       props.setImages?.((prev) => unique([...prev, ...names]));
     }
   };
-
-  const filesOf = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? []);
-    event.target.value = ''; // the same file can be chosen again
-    return files;
-  };
-
-  const handleAddFiles = (event: React.ChangeEvent<HTMLInputElement>) =>
-    void addFiles(filesOf(event));
-
-  const setImages = (next: string[]) => props.setImages?.(() => next);
 
   const handleCropped = (name: string) => {
     const old = cropping;
@@ -82,48 +73,46 @@ export default function ImagePart(props: IImagePartProps) {
     if (typeof main === 'undefined') {
       return (
         <div
-          className={classNames('image-drop-zone', { 'drag-over': dragOver })}
+          className={`${props.className ?? ''} image-drop-zone ${classes.dropZone} ${dragOver ? classes.dragOver : ''}`}
           {...dropZoneProps}
         >
-          <MyFileInput
-            icon="media"
-            className="image-button"
-            text={t('addImages')}
-            multiple={true}
-            onInputChange={handleAddFiles}
-            hasSelection={false}
-          />
-          {!mobile && <span className={Classes.TEXT_MUTED}>{t('dropImages')}</span>}
+          <FileButton onChange={(files) => void addFiles(files)} accept="image/*" multiple>
+            {(fileProps) => (
+              <Button {...fileProps} leftSection={<IconPhotoPlus size={18} />}>
+                {t('addImages')}
+              </Button>
+            )}
+          </FileButton>
+          <Text size="sm" c="dimmed" visibleFrom="sm">
+            {t('dropImages')}
+          </Text>
         </div>
       );
     }
-    const strip = (
-      <ImageStrip
-        images={images}
-        setImages={setImages}
-        onAddFiles={handleAddFiles}
-        canAdd={images.length < MAX_RECIPE_IMAGES}
-        onCrop={setCropping}
-      />
-    );
     return (
       <div
-        className={classNames(props.className, 'editing', { 'drag-over': dragOver })}
+        className={`${props.className ?? ''} ${dragOver ? classes.dragOver : ''}`}
         {...dropZoneProps}
       >
         <MyImage
-          size={mobile ? width : height / 2}
-          className="main-image"
+          size={MAIN_SIZE}
+          className={`main-image ${classes.mainImage}`}
           fallback={false}
           image={main}
           onClick={() => setCropping(main)}
           imageProps={{ title: t('cropImage') }}
         />
-        {strip}
+        <ImageStrip
+          images={images}
+          setImages={(next) => props.setImages?.(() => next)}
+          onAddFiles={(files) => void addFiles(files)}
+          canAdd={images.length < MAX_RECIPE_IMAGES}
+          onCrop={setCropping}
+        />
         {images.length > 1 && (
-          <div className={classNames(Classes.TEXT_MUTED, Classes.TEXT_SMALL, 'image-hint')}>
+          <Text size="xs" c="dimmed" className="image-hint">
             {t('reorderImagesHint')}
-          </div>
+          </Text>
         )}
         {cropping && (
           <CropDialog
@@ -141,19 +130,29 @@ export default function ImagePart(props: IImagePartProps) {
     return null;
   }
   return (
-    <div className={props.className}>
-      {mobile ? (
-        <ImageCarousel
-          className="main-carousel"
-          images={images}
-          size={width}
-          onImageClick={setLightboxIndex}
-        />
+    <Box className={props.className}>
+      {phone ? (
+        <Carousel
+          className={`main-carousel ${classes.banner}`}
+          withIndicators={images.length > 1}
+          withControls={false}
+        >
+          {images.map((image, index) => (
+            <Carousel.Slide key={image}>
+              <MyImage
+                size={MAIN_SIZE}
+                image={image}
+                fallback={false}
+                onClick={() => setLightboxIndex(index)}
+              />
+            </Carousel.Slide>
+          ))}
+        </Carousel>
       ) : (
         <>
           <MyImage
-            size={height / 2}
-            className="main-image"
+            size={MAIN_SIZE}
+            className={`main-image ${classes.mainImage}`}
             image={main}
             fallback={false}
             onClick={() => setLightboxIndex(0)}
@@ -161,28 +160,29 @@ export default function ImagePart(props: IImagePartProps) {
           {images.length > 1 && <ImageStrip images={images} onImageClick={setLightboxIndex} />}
         </>
       )}
-
-      <Dialog
-        isOpen={typeof lightboxIndex !== 'undefined'}
+      <Lightbox
+        className="image-dialog"
+        opened={typeof lightboxIndex !== 'undefined'}
         onClose={() => setLightboxIndex(undefined)}
-        className={classNames('image-dialog', { mobile })}
-      >
-        <ImageCarousel
-          className="lightbox-carousel"
-          images={images}
-          size={Math.max(width, height)}
-          initialIndex={lightboxIndex}
-          keyboard={true}
-          onImageClick={() => setLightboxIndex(undefined)}
-          onBackgroundClick={() => setLightboxIndex(undefined)}
-        />
-        <Button
-          className="lightbox-close"
-          icon="cross"
-          aria-label={t('close')}
-          onClick={() => setLightboxIndex(undefined)}
-        />
-      </Dialog>
-    </div>
+        currentIndex={lightboxIndex ?? 0}
+        onIndexChange={setLightboxIndex}
+        slides={images.map((image) => ({
+          src: imageUrl(image, LIGHTBOX_SIZE),
+          thumbSrc: imageUrl(image, 150),
+          alt: t('altImage'),
+        }))}
+        withZoom
+        withThumbnails={images.length > 1}
+        closeOnClickOutside
+        labels={{
+          lightboxLabel: t('gallery'),
+          showThumbnailsLabel: t('showThumbnails'),
+          hideThumbnailsLabel: t('hideThumbnails'),
+          closeLabel: t('close'),
+          previousSlideLabel: t('previousImage'),
+          nextSlideLabel: t('nextImage'),
+        }}
+      />
+    </Box>
   );
 }
