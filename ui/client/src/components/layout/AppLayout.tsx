@@ -89,7 +89,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
     <ShellSlotsContext.Provider value={{ header, navbar }}>
       <AppShell
         className={classes.root}
-        header={{ height: 50, collapsed: !mobile }}
+        header={{ height: 60, collapsed: !mobile }}
         navbar={{ width: 255, breakpoint: 'md', collapsed: { mobile: !opened } }}
         classNames={{ navbar: classes.navbar, main: classes.main }}
       >
@@ -105,7 +105,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
             <div ref={setHeader} className={classes.headerSlot} />
             <BetaBadge />
             <Link to="/">
-              <Image src={logoNoText} h={44} w="auto" alt="logo" />
+              <Image src={logoNoText} h={52} w="auto" alt="logo" />
             </Link>
           </Group>
         </AppShell.Header>

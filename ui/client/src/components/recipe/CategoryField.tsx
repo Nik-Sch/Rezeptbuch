@@ -58,6 +58,7 @@ export function CategoryField(props: IProps) {
       <Combobox.Target>
         <TextInput
           className={props.className}
+          classNames={{ input: 'display-font' }}
           label={t('category')}
           placeholder={t('phCategory')}
           value={search}

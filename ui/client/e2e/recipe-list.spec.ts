@@ -51,8 +51,7 @@ test.describe('recipe list', () => {
     await page.goto('/');
     await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
 
-    await page.locator('.sort-recipes input:not([type="hidden"])').click();
-    await page.getByRole('option', { name: 'Sort by title' }).click();
+    await page.locator('.sort-recipes').getByText('Title', { exact: true }).click();
     const titles = page.locator('.recipe-list-item h3');
     const sorted = (await titles.allTextContents()).toSorted((a, b) =>
       a.toLowerCase().localeCompare(b.toLowerCase()),

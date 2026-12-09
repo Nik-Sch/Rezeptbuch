@@ -30,6 +30,8 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'service-worker.ts',
+      // the fonts too, so the app looks the same offline
+      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2}'] },
       // public/manifest.json is the app manifest
       manifest: false,
     }),

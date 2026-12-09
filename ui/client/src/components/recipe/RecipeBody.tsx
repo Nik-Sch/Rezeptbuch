@@ -78,6 +78,7 @@ export default function RecipeBody(props: IProps) {
           {editing ? (
             <TextInput
               className={classes.title}
+              classNames={{ input: 'display-font' }}
               label={t('title')}
               placeholder={t('phTitle')}
               value={recipe.title}
@@ -85,7 +86,7 @@ export default function RecipeBody(props: IProps) {
             />
           ) : (
             <Skeleton visible={!loaded} className={classes.title}>
-              <Title order={1} className={`title ${classes.title}`}>
+              <Title order={1} className={`title display-font ${classes.title}`}>
                 {recipe.title || ' '}
               </Title>
             </Skeleton>
@@ -99,7 +100,7 @@ export default function RecipeBody(props: IProps) {
           />
         ) : (
           <Skeleton visible={!loaded} width="40%">
-            <Text size="lg" fs="italic" c="dimmed" className="category">
+            <Text size="lg" fs="italic" c="dimmed" className="category display-font">
               {recipe.category.name || ' '}
             </Text>
           </Skeleton>

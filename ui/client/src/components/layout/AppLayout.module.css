@@ -17,6 +17,7 @@
   overflow-y: auto;
 
   @media (min-width: $mantine-breakpoint-md) {
+    background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
     width: calc(var(--app-shell-navbar-width) + var(--app-gutter));
     padding: 20px 20px 10px calc(var(--app-gutter) + 15px);
   }
