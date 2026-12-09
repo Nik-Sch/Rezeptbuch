@@ -9,11 +9,8 @@
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-dark-8);
 
-  /* full-screen dialog: edge to edge, only the handles' room left */
   @media (max-width: $mantine-breakpoint-sm) {
     --crop-height: 60dvh;
-    margin-inline: calc(-1 * var(--mb-padding, var(--mantine-spacing-md)));
-    border-radius: 0;
   }
 }
 
@@ -25,6 +22,18 @@
 
   :global(.ReactCrop__crop-selection) {
     cursor: grab;
+  }
+
+  /* the edge handles, which react-image-crop hides on touch screens */
+  @media (pointer: coarse) {
+    :global(.ReactCrop__drag-handle):is(
+      :global(.ord-n),
+      :global(.ord-e),
+      :global(.ord-s),
+      :global(.ord-w)
+    ) {
+      display: block;
+    }
   }
 
   &.hidden {
