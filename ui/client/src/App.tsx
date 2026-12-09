@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import './App.scss';
+import './App.css';
 import {
   Route,
   createBrowserRouter,
@@ -8,7 +8,6 @@ import {
   createRoutesFromElements,
   RouterProvider,
 } from 'react-router-dom';
-import { BlueprintProvider, Classes } from '@blueprintjs/core';
 import { Loader, Text, Title, useComputedColorScheme } from '@mantine/core';
 import recipesHandler, {
   fetchUserInfo,
@@ -53,9 +52,7 @@ function App() {
   const [t] = useTranslation();
 
   const darkTheme = useComputedColorScheme('light') === 'dark';
-  // Blueprint components follow the body class until they are all migrated
   useEffect(() => {
-    document.body.classList.toggle(Classes.DARK, darkTheme);
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', darkTheme ? '#242424' : '#ffffff');
@@ -128,14 +125,12 @@ function App() {
   );
 
   return (
-    <div className={mobile ? 'mobile' : ''}>
+    <>
       <Helmet>
         <meta name="color-scheme" content={darkTheme ? 'dark' : 'light'} />
       </Helmet>
-      <BlueprintProvider>
-        <RouterProvider router={router} />
-      </BlueprintProvider>
-    </div>
+      <RouterProvider router={router} />
+    </>
   );
 }
 

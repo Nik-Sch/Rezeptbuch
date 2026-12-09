@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import {
   ActionIcon,
+  Box,
   Button,
   Divider,
   Group,
   Menu,
-  Paper,
   Stack,
   Text,
   Textarea,
@@ -64,7 +64,7 @@ function Comment(props: { comment: IComment; username: string }) {
   };
 
   return (
-    <Paper className="comment" withBorder p="sm">
+    <Box className="comment" py={4}>
       <Group justify="space-between" wrap="nowrap" align="flex-start">
         <Group gap="xs" align="baseline">
           <Text fw={700}>{comment.user.user}</Text>
@@ -127,7 +127,7 @@ function Comment(props: { comment: IComment; username: string }) {
           {comment.text}
         </Text>
       )}
-    </Paper>
+    </Box>
   );
 }
 

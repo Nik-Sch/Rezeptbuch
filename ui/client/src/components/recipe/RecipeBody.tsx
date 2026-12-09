@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Button, Group, Skeleton, Stack, Text, TextInput, Title } from '@mantine/core';
-import { IconShoppingCartPlus } from '@tabler/icons-react';
+import { IconCirclePlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { v4 } from 'uuid';
 import { ICategory, IRecipeWithIngredientId } from '../../util/Network';
@@ -107,13 +107,15 @@ export default function RecipeBody(props: IProps) {
       </Stack>
       <Stack className={classes.text} gap="xs">
         <Group justify="space-between" gap="xs">
-          <Title order={4}>{t('ingredients')}</Title>
+          <Title order={4} c="blue">
+            {t('ingredients')}:
+          </Title>
           {!editing && recipe.ingredients.length > 0 && props.onAddToShopping && (
             <Button
               variant="subtle"
               color="green"
               size="compact-sm"
-              leftSection={<IconShoppingCartPlus size={16} />}
+              leftSection={<IconCirclePlus size={16} />}
               onClick={props.onAddToShopping}
             >
               {t('addToShopping')}
@@ -123,7 +125,9 @@ export default function RecipeBody(props: IProps) {
         {ingredients}
       </Stack>
       <Stack className={classes.desc} gap="xs">
-        <Title order={4}>{t('description')}</Title>
+        <Title order={4} c="blue">
+          {t('description')}:
+        </Title>
         {editing ? (
           <DescriptionField
             value={recipe.description}
@@ -135,7 +139,7 @@ export default function RecipeBody(props: IProps) {
           </Skeleton>
         )}
         {!editing && loaded && (
-          <Text size="sm" c="dimmed" className="user">
+          <Text fw={700} className="user">
             {t('by')} {recipe.user.user}.
           </Text>
         )}

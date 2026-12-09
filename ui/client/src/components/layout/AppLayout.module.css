@@ -32,16 +32,6 @@
   max-width: 200px;
 }
 
-/* unlayered and specific enough to beat Blueprint's `.bp6-dark a` link colour */
-.navbar .navLink {
+.navLink {
   border-radius: var(--mantine-radius-md);
-  color: var(--mantine-color-text);
-
-  &[data-active] {
-    color: var(--nl-color);
-  }
-
-  &:hover {
-    text-decoration: none;
-  }
 }

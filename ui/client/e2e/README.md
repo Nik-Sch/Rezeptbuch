@@ -2,10 +2,10 @@
 
 [Playwright](https://playwright.dev) tests that drive the real app through its
 critical flows (login, recipe list/detail, public shopping list, dark mode,
-language switch) and assert on behaviour **and** full-page screenshots. They were
-introduced as a safety net for the React 18 → 19 + Blueprint dependency upgrade.
-Covered flows: login, recipe list + search, recipe detail, public shopping list,
-image upload, dark-mode toggle and language switch — on both desktop and mobile.
+language switch) and assert on behaviour **and** screenshots.
+Covered flows: login, recipe list + search + sort, recipe detail and editing (line editor,
+description autocomplete, confirm modals), images (upload, crop, order, lightbox), shopping
+lists (public, sync, join), dark mode and language switch — on desktop and mobile.
 
 ## How it runs
 
@@ -20,9 +20,9 @@ screenshots are byte-for-byte comparable with the committed baselines and CI.
 - Recipes are scoped per user, so the seeded data is fully deterministic and the
   visual snapshots are stable. Recipe dates (set server-side to "now") are masked
   in screenshots — the magenta block marks the excluded region.
-- Two Playwright projects run the suite: **desktop** (1280×800, SideMenu layout)
-  for most specs, and **mobile** (390×844, MobileHeader/drawer layout) for
-  `mobile.spec.ts`. Each project keeps its own snapshot baselines.
+- Two Playwright projects run the suite: **desktop** (1280×1100, fixed navbar) for most
+  specs, and **mobile** (390×1100, header + drawer) for `mobile.spec.ts`. Each project keeps
+  its own snapshot baselines.
 
 ## Running locally
 
@@ -67,6 +67,12 @@ sudo chown -R "$(id -u):$(id -g)" e2e
 
 Review the regenerated PNGs under `e2e/*-snapshots/` before committing — an
 intended visual change should be an obvious, reviewable diff.
+
+- `--update-snapshots` only rewrites screenshots that fail, and the 3% tolerance hides small
+  changes. After a visual change, delete the baselines first (`rm e2e/*-snapshots/*.png`).
+- An interrupted run can leave test data in the dev DB (e.g. "E2E Throwaway Delete", "E2E
+  delete-me comment"). CI starts from a fresh DB, so check `/api/recipes` and `/api/comments`
+  hold only the seed data before regenerating.
 
 ## CI
 

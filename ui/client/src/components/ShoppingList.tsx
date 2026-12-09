@@ -781,24 +781,24 @@ export default function ShoppingList() {
             {!mobile && (
               <Group gap="sm" className="edit-container">
                 {statusElement}
-                <Tooltip label={isPrivate ? t('shoppingListNoShare') : t('shoppingListShare')}>
+                <Button.Group>
+                  <Tooltip label={isPrivate ? t('shoppingListNoShare') : t('shoppingListShare')}>
+                    <Button
+                      leftSection={<IconShare size={16} />}
+                      data-disabled={isPrivate || undefined}
+                      onClick={isPrivate ? undefined : shareShoppingList}
+                    >
+                      {t('share')}
+                    </Button>
+                  </Tooltip>
                   <Button
-                    variant="light"
-                    leftSection={<IconShare size={16} />}
-                    data-disabled={isPrivate || undefined}
-                    onClick={isPrivate ? undefined : shareShoppingList}
+                    color="orange"
+                    leftSection={<IconTrash size={16} />}
+                    onClick={removeAllItems}
                   >
-                    {t('share')}
+                    {t('deleteAll')}
                   </Button>
-                </Tooltip>
-                <Button
-                  variant="light"
-                  color="orange"
-                  leftSection={<IconTrash size={16} />}
-                  onClick={removeAllItems}
-                >
-                  {t('deleteAll')}
-                </Button>
+                </Button.Group>
               </Group>
             )}
           </Group>
@@ -835,7 +835,7 @@ export default function ShoppingList() {
             commitOnBlur
             renderPrefix={(item) => (
               <Checkbox
-                size="md"
+                size="sm"
                 className="shopping-item-checkbox"
                 aria-label={item.text}
                 checked={false}
@@ -866,7 +866,7 @@ export default function ShoppingList() {
                   >
                     <div className={classes.handleSpace} />
                     <Checkbox
-                      size="md"
+                      size="sm"
                       className="shopping-item-checkbox"
                       aria-label={item.text}
                       checked

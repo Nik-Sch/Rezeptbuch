@@ -2,9 +2,11 @@ import { Button, Menu } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { availableLanguages } from '../../util/i18n';
-import './LanguageSelect.scss';
+import de from 'flag-icons/flags/4x3/de.svg';
+import gb from 'flag-icons/flags/4x3/gb.svg';
 
-const flag = (key: string) => <span className={`fi fi-${key === 'en' ? 'gb' : key}`} />;
+const flags: Record<string, string> = { de, en: gb };
+const flag = (key: string) => <img src={flags[key]} alt="" width={20} height={15} />;
 
 export function LanguageSelect() {
   const [, i18n] = useTranslation();

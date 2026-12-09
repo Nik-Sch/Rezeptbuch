@@ -3,7 +3,7 @@
 Compact working notes for this repo (a recipe app: React client + Express SSR + Flask API).
 
 ## Layout
-- `ui/client` — React + Vite + TypeScript SPA (Blueprint UI). npm.
+- `ui/client` — React + Vite + TypeScript SPA (Mantine UI). npm.
 - `ui/server` — Express server (TS, ESM). Serves the built client and does **meta-tag injection** for SEO on `/recipes/*` and `/shoppingLists/*` (no React SSR). npm.
 - `api` — Flask REST API, uv, Python ≥3.15. Raw SQL via `pymysql` (no ORM). Sessions/notifications/shopping-lists in Redis. Recipe `images` is a JSON list of names (first = main); the api deletes image files a save or delete leaves unused. `app.py` only builds the app (gunicorn `app:app`); code lives in `rezeptbuch/`: `routes/` (one blueprint per domain), `db/` (typed query functions on a per-request connection in `g`), `clients.py` (the redis clients, used directly in routes), `payloads.py` (pydantic request models, strict types) via `validation.body/args`, `models.py` (response models; dates stay RFC 822 for cached clients), `auth.py` (`@loginRequired`/`@writeAccess`/`@adminOnly`, user loaded once per request). Errors are always `{"message": str}`. Shopping lists and the stats beacon check only the session (no MySQL). Prefer inlining over one-line wrappers or single-use helpers. Tests patch module attributes (`db.recipes`, `clients.stats`); conftest has `db`, `login`, `redisMock` fixtures. `api_spec.yml`'s `components.schemas` are generated: after model changes run `uv run python openapi.py` (a test checks).
 - Admin: `user.isAdmin` is only set by SQL; it unlocks the `/admin` page and `/api/admin/*` (users/groups, stats, shared lists, unique recipes). New users land in group 0 ("pending") until an admin assigns one.
@@ -30,7 +30,7 @@ The api restores its **DB schema from a private backup repo** (`$BACKUP_REPO`) o
 - api: `uv sync`; CI gates = `uv run ruff format --check . && ruff check . && pyright && pytest`; pyright is `strict` (tests relax the unknown-parameter rules). After dep bumps, run `ruff format .`/`ruff check --fix .` to apply, then `uv lock`. Docker images and CI set `UV_LOCKED=1`, so a stale `uv.lock` fails the build — always commit the re-locked file. The images install into `/opt/venv` (outside the dev bind mount).
 
 ## E2E / visual tests (`ui/client/e2e`, see its README)
-- Playwright, two projects: **desktop** (1280×1100) and **mobile** (390×1100, `mobile.spec.ts`). The app's mobile layout triggers at width/height ≤700px.
+- Playwright, two projects: **desktop** (1280×1100) and **mobile** (390×1100, `mobile.spec.ts`). Below Mantine's `md` (992px) the shell shows a header + drawer (`useMobile()`); below `sm` pages stack to one column.
 - Run in the **pinned Playwright Linux image** so screenshots match CI:
   ```
   docker run --rm --network host -v "$PWD":/work -w /work \
@@ -51,6 +51,7 @@ On green pushes to `main`, `images` pushes `ghcr.io/nik-sch/rezeptbuch-{api,ui,p
 
 ## Conventions
 - Branch + PR for changes; **don't merge** — the maintainer approves/merges. Large migrations use a protected integration branch `integration/<name>` (stacked PRs into it, rebase/merge allowed; one final PR into `main`, which is squash-only).
-- Dependency upgrades done in waves: React 19 first, then react-router 7 / i18next 26 / TypeScript 6, then Blueprint `Popover` → `PopoverNext` (Floating UI; `position`→`placement`, `minimal`→`animation="minimal"`+`arrow={false}`). One upgrade remains deliberately deferred: **eslint stays 9** (eslint-plugin-react has no eslint-10-compatible release — eslint 10 crashes it via removed `context.getFilename()`). `@typescript-eslint/no-deprecated` is now `error`.
+- UI: Mantine 9 with the stock theme (`src/theme.ts`; branding comes later), CSS modules + `postcss-preset-mantine` (breakpoint variables like `$mantine-breakpoint-md` via `postcss-simple-vars`), `@tabler/icons-react`. Pages fill the shell's header/navbar through `ShellHeader`/`ShellNavbar` (`components/layout`). Confirms are `@mantine/modals` `openConfirmModal`, toasts go through `util/notify`. Lists of lines (ingredients, shopping items) use `helpers/LineListEditor`.
+- Dependency upgrades done in waves. One upgrade remains deliberately deferred: **eslint stays 9** (eslint-plugin-react has no eslint-10-compatible release — eslint 10 crashes it via removed `context.getFilename()`). `@typescript-eslint/no-deprecated` is now `error`.
 - `react-router` is a direct client dep only to keep it deduped: `react-router-prompt` peers on `react-router >=7`, so without it npm nests react-router 8 and the app crashes with `useBlocker must be used within a data router`. TS 7 is blocked too (typescript-eslint peers `typescript <6.1`).
 - TS 6: `moduleResolution: "node"` is deprecated → client uses `bundler`, server uses `nodenext` (relative imports need `.js`, and `outDir` requires explicit `rootDir`).
