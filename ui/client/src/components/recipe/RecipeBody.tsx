@@ -99,7 +99,7 @@ export default function RecipeBody(props: IProps) {
             onChange={(category: ICategory) => change({ category })}
           />
         ) : (
-          <Skeleton visible={!loaded} width="40%">
+          <Skeleton visible={!loaded} width={loaded ? undefined : '40%'}>
             <Text size="lg" fs="italic" c="dimmed" className="category display-font">
               {recipe.category.name || ' '}
             </Text>
