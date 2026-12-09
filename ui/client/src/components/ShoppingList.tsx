@@ -1,31 +1,38 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
-  Collapse,
-  H1,
-  Checkbox,
-  Icon,
+  ActionIcon,
+  Alert,
   Button,
-  Divider,
-  Classes,
-  Text,
-  MenuItem,
-  AnchorButton,
-  ButtonGroup,
-  InputGroup,
-  Dialog,
+  Checkbox,
+  Collapse,
+  Group,
+  Loader,
+  Menu,
+  Modal,
   Radio,
-  RadioGroup,
-  PopoverNext,
+  Stack,
+  Text,
+  TextInput,
+  Title,
   Tooltip,
-  DialogBody,
-  DialogFooter,
-  Callout,
-} from '@blueprintjs/core';
+  UnstyledButton,
+} from '@mantine/core';
+import {
+  IconChevronDown,
+  IconChevronRight,
+  IconCloudOff,
+  IconCopy,
+  IconDeviceMobile,
+  IconLink,
+  IconPlus,
+  IconShare,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-react';
+import { modals } from '@mantine/modals';
 import { usePersistentState, useMobile } from './helpers/CustomHooks';
 import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
-import './ShoppingList.scss';
-import classNames from 'classnames';
 import { localStorageShoppingList } from '../util/StorageKeys';
 import recipesHandler, {
   getShoppingLists,
@@ -34,20 +41,14 @@ import recipesHandler, {
   updateShoppingItem,
   updateShoppingLists,
 } from '../util/Network';
-import {
-  DragDropContext,
-  Draggable,
-  DraggableProvidedDragHandleProps,
-  Droppable,
-  DropResult,
-} from '@hello-pangea/dnd';
 import update from 'immutability-helper';
 import { v4 as uuidv4 } from 'uuid';
-import { Select } from '@blueprintjs/select';
 import { useNavigate, useParams } from 'react-router-dom';
 import { shareLink } from './recipe/ShareButton';
 import { notify } from '../util/notify';
 import { ShellHeader } from './layout/ShellSlots';
+import { LineListEditor } from './helpers/LineListEditor';
+import classes from './ShoppingList.module.css';
 
 export interface IShoppingItem {
   text: string;
@@ -55,200 +56,6 @@ export interface IShoppingItem {
   addedTime: string;
   id: string;
   position: number;
-}
-
-interface IItemProps {
-  isDragging: boolean;
-  dragHandleProps: DraggableProvidedDragHandleProps | null;
-  item: IShoppingItem;
-  updateElement: (newElement: IShoppingItem, shouldRefocus: boolean) => void;
-  deleteElement: (elem: IShoppingItem) => void;
-}
-
-function NewShoppingListItem(props: { onConfirm: (...value: string[]) => void }) {
-  const { t } = useTranslation();
-  const mobile = useMobile();
-  const [isEditing, setIsEditing] = useState(false);
-  const [text, setText] = useState('');
-  const [hover, setHover] = useState(false);
-
-  const handleConfirm = (shouldRefocus = false) => {
-    if (text.trim() !== '') {
-      props.onConfirm(text);
-    }
-    if (!shouldRefocus) {
-      setIsEditing(false);
-    }
-    setText('');
-  };
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      handleConfirm(true);
-    } else if (e.key === 'Escape') {
-      setIsEditing(false);
-      setText('');
-    }
-  };
-
-  const hoverTimeout = useRef<number | undefined>(undefined);
-  const hasValue = text.trim().length > 0;
-
-  return (
-    <div
-      onMouseOver={() => {
-        window.clearTimeout(hoverTimeout.current);
-        hoverTimeout.current = window.setTimeout(() => setHover(true), 50);
-      }}
-      onMouseOut={() => {
-        window.clearTimeout(hoverTimeout.current);
-        hoverTimeout.current = window.setTimeout(() => setHover(false), 50);
-      }}
-    >
-      {hover ? <Divider /> : <div className="fake-divider" />}
-      <div className="shopping-item">
-        <Icon icon="blank" style={{ marginRight: '10px' }} />
-        <Icon className="new-icon" icon="plus" />
-        <div
-          className={classNames(
-            Classes.EDITABLE_TEXT,
-            {
-              [Classes.EDITABLE_TEXT_EDITING]: isEditing,
-              [Classes.EDITABLE_TEXT_PLACEHOLDER]: !hasValue,
-            },
-            'my-editable-text',
-          )}
-          onFocus={() => setIsEditing(true)}
-          tabIndex={isEditing ? undefined : 0}
-        >
-          {isEditing ? (
-            <input
-              className={Classes.EDITABLE_TEXT_INPUT}
-              onBlur={() => handleConfirm()}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={handleKeyDown}
-              ref={(input) => input?.focus()}
-              placeholder={t('addItem')}
-              value={text}
-              onPaste={(e) => {
-                const data = e.clipboardData
-                  .getData('text')
-                  .split('\n')
-                  .map((v) => v.trim())
-                  .filter((v) => v.length > 0);
-                if (data.length > 1) {
-                  props.onConfirm(...data);
-                  e.preventDefault();
-                }
-              }}
-            />
-          ) : (
-            <span className={Classes.EDITABLE_TEXT_CONTENT}>{hasValue ? text : t('addItem')}</span>
-          )}
-        </div>
-        <Button icon="blank" size={mobile ? 'medium' : 'small'} variant="minimal" />
-      </div>
-      {hover ? <Divider /> : <div className="fake-divider" />}
-    </div>
-  );
-}
-function ShoppingListItem(props: IItemProps) {
-  const [hover, setHover] = useState(false);
-  const mobile = useMobile();
-
-  const [text, setText] = useState(props.item.text);
-  const [isEditing, setIsEditing] = useState(false);
-
-  const handleConfirm = (shouldRefocus = false) => {
-    if (text.trim() !== '') {
-      props.updateElement({ ...props.item, text }, shouldRefocus);
-    } else if (props.deleteElement) {
-      props.deleteElement(props.item);
-    }
-    setIsEditing(false);
-  };
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      handleConfirm(true);
-    } else if (e.key === 'Escape') {
-      setIsEditing(false);
-      setText(props.item.text);
-    }
-  };
-
-  useEffect(() => {
-    setText(props.item.text);
-  }, [props.item.text]);
-
-  const hoverTimeout = useRef<number | undefined>(undefined);
-
-  return (
-    <div
-      onMouseOver={() => {
-        window.clearTimeout(hoverTimeout.current);
-        hoverTimeout.current = window.setTimeout(() => setHover(true), 50);
-      }}
-      onMouseOut={() => {
-        window.clearTimeout(hoverTimeout.current);
-        hoverTimeout.current = window.setTimeout(() => setHover(false), 50);
-      }}
-      style={{ opacity: props.isDragging ? 0.5 : 1 }}
-    >
-      <div>
-        {hover && !mobile ? <Divider /> : <div className="fake-divider" />}
-        <div
-          className={classNames('shopping-item', props.item.checked ? Classes.TEXT_DISABLED : '')}
-        >
-          <div>
-            <Icon
-              icon={(hover || mobile) && !props.item.checked ? 'drag-handle-vertical' : 'blank'}
-              className={props.item.checked ? '' : 'drag-handle'}
-              {...props.dragHandleProps}
-            />
-          </div>
-          <Checkbox
-            size={mobile ? 'large' : 'medium'}
-            className="shopping-item-checkbox"
-            checked={props.item.checked}
-            onChange={(event: React.SyntheticEvent<HTMLInputElement>) => {
-              const v = event.currentTarget.checked;
-              props.updateElement({ ...props.item, checked: v }, false);
-            }}
-          />
-          <div
-            className={classNames(
-              Classes.EDITABLE_TEXT,
-              {
-                [Classes.EDITABLE_TEXT_EDITING]: isEditing,
-              },
-              'my-editable-text',
-            )}
-            onFocus={() => setIsEditing(true)}
-            tabIndex={isEditing ? undefined : 0}
-          >
-            {isEditing ? (
-              <input
-                className={Classes.EDITABLE_TEXT_INPUT}
-                onBlur={() => handleConfirm()}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={handleKeyDown}
-                ref={(input) => input?.focus()}
-                value={text}
-              />
-            ) : (
-              <span className={Classes.EDITABLE_TEXT_CONTENT}>{text}</span>
-            )}
-          </div>
-          <Button
-            icon="cross"
-            size={mobile ? 'medium' : 'small'}
-            variant="minimal"
-            onClick={() => props.deleteElement(props.item)}
-          />
-        </div>
-        {hover ? <Divider /> : <div className="fake-divider" />}
-      </div>
-    </div>
-  );
 }
 
 type SyncState = 'initial-fetch' | 'uploading' | 'synced' | 'offline';
@@ -264,6 +71,10 @@ export interface IShoppingListState {
   active: string;
   version?: number;
 }
+
+const byPosition = (a: IShoppingItem, b: IShoppingItem) => a.position - b.position;
+/** empty lines stay on this device until they get text */
+const isSynced = (item: IShoppingItem) => item.text.trim() !== '';
 
 const defaultShoppingList: ISingleShoppingList = {
   items: [],
@@ -300,20 +111,21 @@ export function parseShoppingListShareLink(
   }
 }
 
-function ShoppingListSelect(props: {
+/** Switches, creates, joins and deletes lists. */
+function ListSwitcher(props: {
   parentState: IShoppingListState;
   onItemSelect: (key: string, value: ISingleShoppingList) => void;
   onItemDelete: (key: string) => void;
 }) {
   const { parentState } = props;
   const { t } = useTranslation();
-  const mobile = useMobile();
+  const [createOpen, setCreateOpen] = useState(false);
   const [newListName, setNewListName] = useState('');
-  const [popoverOpen, setPopoverOpen] = useState(false);
-  const [deleteKey, setDeleteKey] = useState<string | null>(null);
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinLink, setJoinLink] = useState('');
   const parsedJoinLink = parseShoppingListShareLink(joinLink);
+  const joinInvalid = joinLink !== '' && typeof parsedJoinLink === 'undefined';
+  const listName = (key: string) => parentState.lists[key]?.name ?? 'Private';
 
   const closeJoin = () => {
     setJoinOpen(false);
@@ -331,192 +143,133 @@ function ShoppingListSelect(props: {
     closeJoin();
   };
 
-  const ShoppingListSelect = Select<{ key: string; value: ISingleShoppingList }>;
-
   const createNewList = () => {
-    props.onItemSelect(uuidv4(), {
-      items: [],
-      name: newListName,
-    });
+    props.onItemSelect(uuidv4(), { items: [], name: newListName });
     setNewListName('');
-    setPopoverOpen(false);
+    setCreateOpen(false);
   };
 
-  const newListInput = (
-    <InputGroup
-      autoFocus={true}
-      size={mobile ? 'large' : 'medium'}
-      value={newListName}
-      onChange={(e) => setNewListName(e.target.value)}
-      placeholder={t('newShoppingListPlaceholder')}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          createNewList();
-          setPopoverOpen(false);
-        }
-      }}
-    />
-  );
+  const confirmDelete = (key: string) =>
+    modals.openConfirmModal({
+      title: t('deleteShoppingList', { name: listName(key) }),
+      children: <Text size="sm">{t('deleteShoppingListBody')}</Text>,
+      labels: { confirm: t('delete'), cancel: t('cancel') },
+      confirmProps: { color: 'red' },
+      onConfirm: () => props.onItemDelete(key),
+    });
 
   return (
-    <ButtonGroup>
-      <Dialog
-        isOpen={deleteKey !== null}
-        title={t('deleteShoppingList', { name: parentState.lists[deleteKey ?? '']?.name })}
-        isCloseButtonShown={true}
-        onClose={() => setDeleteKey(null)}
-      >
-        <DialogBody>{t('deleteShoppingListBody')}</DialogBody>
-        <DialogFooter
-          actions={
-            <>
-              <Button text={t('cancel')} onClick={() => setDeleteKey(null)} />
-              <Button
-                intent="danger"
-                text={t('delete')}
-                onClick={() => {
-                  props.onItemDelete(deleteKey ?? '');
-                  setDeleteKey(null);
-                }}
-              />
-            </>
-          }
-        />
-      </Dialog>
-      <ShoppingListSelect
-        items={Object.entries(parentState.lists)
-          .toSorted((a, b) => a[1].name?.localeCompare(b[1].name ?? '') ?? 0)
-          .map(([key, value]) => ({ key, value }))}
-        filterable={false}
-        itemRenderer={(item, { handleClick, modifiers }) =>
-          modifiers.matchesPredicate ? (
-            <MenuItem
-              selected={modifiers.active}
-              key={item.key}
-              text={item.value.name ?? 'Private'}
-              onClick={handleClick}
-              labelElement={
-                item.key === getUserInfo()?.username ? undefined : (
-                  <Button
-                    icon="cross"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setDeleteKey(item.key);
-                    }}
-                    variant="minimal"
-                    size="small"
-                  />
-                )
-              }
-            />
-          ) : null
-        }
-        itemsEqual="key"
-        activeItem={{
-          key: props.parentState.active,
-          value: props.parentState.lists[props.parentState.active],
-        }}
-        resetOnClose={true}
-        onItemSelect={(item) => props.onItemSelect(item.key, item.value)}
-      >
-        <Button
-          text={t('shoppingListName', {
-            name: parentState.lists[parentState.active].name ?? 'Private',
-          })}
-          endIcon="double-caret-vertical"
-          size="large"
-        />
-      </ShoppingListSelect>
-      <PopoverNext
-        disabled={mobile}
-        isOpen={popoverOpen}
-        onInteraction={(newState) => setPopoverOpen(newState)}
-        popoverClassName={Classes.POPOVER_CONTENT_SIZING}
-        content={
-          <div className="create-shopping-list-popover">
-            {newListInput}
-            <Button
-              className={Classes.POPOVER_DISMISS}
-              text={t('create')}
-              intent="success"
-              onClick={createNewList}
-            />
-          </div>
-        }
-        renderTarget={({ ref, ...targetProps }) => (
-          <Button
-            {...targetProps}
-            ref={ref}
-            intent="primary"
-            icon="add"
-            size="large"
-            onClick={mobile ? () => setPopoverOpen(true) : targetProps.onClick}
-          />
-        )}
-      />
-      <Dialog
-        isOpen={mobile && popoverOpen}
-        onClose={() => setPopoverOpen(false)}
-        title={t('createNewList')}
-      >
-        <DialogBody>{newListInput}</DialogBody>
-        <DialogFooter
-          actions={
-            <Button
-              size="large"
-              className={Classes.POPOVER_DISMISS}
-              text={t('create')}
-              intent="success"
-              onClick={createNewList}
-            />
-          }
-        />
-      </Dialog>
-      <Tooltip content={t('addSharedList')} position="bottom" disabled={mobile}>
-        <Button
-          icon="link"
-          size="large"
+    <Group gap="xs" wrap="nowrap" className={classes.switcher}>
+      <Menu position="bottom-start" width={260}>
+        <Menu.Target>
+          <UnstyledButton className={classes.listButton}>
+            <Title order={2} className={classes.listTitle}>
+              {t('shoppingListName', { name: listName(parentState.active) })}
+            </Title>
+            <IconChevronDown size={20} />
+          </UnstyledButton>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {Object.keys(parentState.lists)
+            .toSorted((a, b) => listName(a).localeCompare(listName(b)))
+            .map((key) => (
+              <Menu.Item
+                key={key}
+                onClick={() => props.onItemSelect(key, parentState.lists[key])}
+                data-active={key === parentState.active || undefined}
+                rightSection={
+                  key === getUserInfo()?.username ? undefined : (
+                    <ActionIcon
+                      component="span"
+                      variant="subtle"
+                      color="gray"
+                      size="sm"
+                      aria-label={t('delete')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        confirmDelete(key);
+                      }}
+                    >
+                      <IconX size={14} />
+                    </ActionIcon>
+                  )
+                }
+              >
+                {listName(key)}
+              </Menu.Item>
+            ))}
+        </Menu.Dropdown>
+      </Menu>
+      <Tooltip label={t('createNewShoppingList')}>
+        <ActionIcon
+          variant="light"
+          size="lg"
+          aria-label={t('createNewShoppingList')}
+          onClick={() => setCreateOpen(true)}
+        >
+          <IconPlus size={20} />
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip label={t('addSharedList')}>
+        <ActionIcon
+          variant="default"
+          size="lg"
           aria-label={t('addSharedList')}
           onClick={() => setJoinOpen(true)}
-        />
+        >
+          <IconLink size={20} />
+        </ActionIcon>
       </Tooltip>
-      <Dialog isOpen={joinOpen} onClose={closeJoin} title={t('addSharedList')}>
-        <DialogBody>
-          <p>{t('addSharedListBody')}</p>
-          <InputGroup
-            autoFocus={true}
-            size={mobile ? 'large' : 'medium'}
-            value={joinLink}
-            onChange={(e) => setJoinLink(e.target.value)}
-            placeholder={t('addSharedListPlaceholder')}
-            intent={joinLink !== '' && typeof parsedJoinLink === 'undefined' ? 'danger' : 'none'}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                joinSharedList();
-              }
-            }}
-          />
-          {joinLink !== '' && typeof parsedJoinLink === 'undefined' && (
-            <Text className={Classes.INTENT_DANGER}>{t('addSharedListInvalid')}</Text>
-          )}
-        </DialogBody>
-        <DialogFooter
-          actions={
-            <>
-              <Button text={t('cancel')} onClick={closeJoin} />
-              <Button
-                size={mobile ? 'large' : 'medium'}
-                text={t('add')}
-                intent="success"
-                disabled={typeof parsedJoinLink === 'undefined'}
-                onClick={joinSharedList}
-              />
-            </>
-          }
+
+      <Modal opened={createOpen} onClose={() => setCreateOpen(false)} title={t('createNewList')}>
+        <TextInput
+          data-autofocus
+          value={newListName}
+          onChange={(e) => setNewListName(e.currentTarget.value)}
+          placeholder={t('newShoppingListPlaceholder')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              createNewList();
+            }
+          }}
         />
-      </Dialog>
-    </ButtonGroup>
+        <Group justify="flex-end" mt="md">
+          <Button color="green" onClick={createNewList}>
+            {t('create')}
+          </Button>
+        </Group>
+      </Modal>
+
+      <Modal opened={joinOpen} onClose={closeJoin} title={t('addSharedList')}>
+        <Text size="sm" mb="sm">
+          {t('addSharedListBody')}
+        </Text>
+        <TextInput
+          data-autofocus
+          value={joinLink}
+          onChange={(e) => setJoinLink(e.currentTarget.value)}
+          placeholder={t('addSharedListPlaceholder')}
+          error={joinInvalid ? t('addSharedListInvalid') : undefined}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              joinSharedList();
+            }
+          }}
+        />
+        <Group justify="flex-end" gap="xs" mt="md">
+          <Button variant="default" onClick={closeJoin}>
+            {t('cancel')}
+          </Button>
+          <Button
+            color="green"
+            disabled={typeof parsedJoinLink === 'undefined'}
+            onClick={joinSharedList}
+          >
+            {t('add')}
+          </Button>
+        </Group>
+      </Modal>
+    </Group>
   );
 }
 
@@ -571,10 +324,10 @@ export default function ShoppingList() {
         await updateShoppingItem(listKey, items, method);
         setSynced('synced');
       } else {
-        setUpdateQueue(updateQueue.concat({ listKey, items, method }));
+        setUpdateQueue((queue) => queue.concat({ listKey, items, method }));
       }
     },
-    [online, updateQueue],
+    [online],
   );
 
   // update list of shopping lists
@@ -750,7 +503,8 @@ export default function ShoppingList() {
               lists: {
                 [state.active]: {
                   items: {
-                    $set: result,
+                    $apply: (items: IShoppingItem[]) =>
+                      result.concat(items.filter((v) => !isSynced(v))),
                   },
                 },
               },
@@ -866,39 +620,6 @@ export default function ShoppingList() {
     void updateItems(state.active, [item], 'DELETE');
   };
 
-  const statusElement = (
-    <div
-      className={classNames('shopping-list-status-element', {
-        [Classes.TEXT_DISABLED]: synced === 'synced' || synced === 'offline',
-      })}
-    >
-      {synced === 'synced' && (
-        <>
-          {/* <Icon icon='cloud-upload' /> */}
-          <span className="text">{t('uploaded')}</span>
-        </>
-      )}
-      {synced === 'uploading' && (
-        <>
-          <div className="my-spinner" />
-          <span className="text">{t('uploading')}</span>
-        </>
-      )}
-      {synced === 'initial-fetch' && (
-        <>
-          <div className="my-spinner" />
-          <span className="text">{t('syncing')}</span>
-        </>
-      )}
-      {synced === 'offline' && (
-        <>
-          <Icon icon="offline" intent="danger" />
-          <Text className="text">{t('shoppingOffline')}</Text>
-        </>
-      )}
-    </div>
-  );
-
   const removeAllItems = () => {
     void updateItems(state.active, state.lists[state.active].items, 'DELETE');
     setState((state) =>
@@ -930,285 +651,245 @@ export default function ShoppingList() {
     }
   };
 
-  const onDragEnd = (result: DropResult) => {
-    if (result.destination === null) {
-      console.log('dropped empty');
-      return;
-    }
+  const statusElement = (
+    <Group gap={6} wrap="nowrap" className="shopping-list-status-element">
+      {(synced === 'uploading' || synced === 'initial-fetch') && <Loader size={14} />}
+      {synced === 'offline' && <IconCloudOff size={16} color="var(--mantine-color-red-6)" />}
+      <Text size="sm" c={synced === 'offline' ? 'red' : 'dimmed'} visibleFrom="xs">
+        {synced === 'synced' && t('uploaded')}
+        {synced === 'uploading' && t('uploading')}
+        {synced === 'initial-fetch' && t('syncing')}
+        {synced === 'offline' && t('shoppingOffline')}
+      </Text>
+    </Group>
+  );
 
-    setState((state) => {
-      const list = state.lists[state.active].items
-        .filter((v) => !v.checked)
-        .sort((v, w) => v.position - w.position);
-      const sourceItem = list[result.source.index];
-      const newItems = update(list, {
-        $splice: [
-          [result.source.index, 1],
-          [result.destination!.index, 0, sourceItem],
-        ],
-      }).map((v, i) => ({ ...v, position: i }));
-      const newState = update(state, {
-        lists: {
-          [state.active]: {
-            items: {
-              $apply: (items: IShoppingItem[]) => items.filter((v) => v.checked).concat(newItems),
-            },
-          },
-        },
-      });
+  const items = state.lists[state.active].items;
+  const unchecked = items.filter((v) => !v.checked).sort(byPosition);
+  const checked = items.filter((v) => v.checked).sort(byPosition);
+  const isPrivate = state.active === userInfo?.username;
 
-      void updateItems(newState.active, newState.lists[newState.active].items, 'PUT');
-
-      return newState;
+  /** Takes the editor's lines and syncs what changed. */
+  const setUnchecked = (next: IShoppingItem[]) => {
+    const old = new Map(unchecked.filter(isSynced).map((v) => [v.id, v]));
+    const positioned = next.map((v, i) => ({ ...v, position: i }));
+    const kept = new Set(positioned.filter(isSynced).map((v) => v.id));
+    const added = positioned.filter((v) => isSynced(v) && !old.has(v.id));
+    const changed = positioned.filter((v) => {
+      const o = old.get(v.id);
+      return isSynced(v) && o && (o.text !== v.text || o.position !== v.position);
     });
+    const removed = [...old.values()].filter((v) => !kept.has(v.id));
+    setState((state) =>
+      update(state, { lists: { [state.active]: { items: { $set: checked.concat(positioned) } } } }),
+    );
+    if (removed.length > 0) {
+      void updateItems(state.active, removed, 'DELETE');
+    }
+    if (added.length > 0) {
+      void updateItems(state.active, added, 'POST');
+    }
+    if (changed.length > 0) {
+      void updateItems(state.active, changed, 'PUT');
+    }
   };
+
   return (
     <>
-      <Dialog
-        isOpen={itemsToBeAddedDialog.length > 0}
+      <Modal
+        opened={itemsToBeAddedDialog.length > 0}
         title={t('selectShoppingList')}
         onClose={() => setItemsToBeAddedDialog([])}
       >
-        <DialogBody>
-          <div className="shopping-list-select-list">
-            <RadioGroup
-              selectedValue={shoppingListSelectValue}
-              onChange={(e) => setShoppingListSelectValue(e.currentTarget.value)}
-            >
-              {Object.entries(state.lists).map(([key, value]) => (
-                <Radio id={key} key={key} value={key} label={value.name} size="large" />
-              ))}
-            </RadioGroup>
-          </div>
-        </DialogBody>
-        <DialogFooter
-          actions={
-            <>
-              <Button
-                text={t('cancel')}
-                intent="danger"
-                onClick={() => setItemsToBeAddedDialog([])}
-              />
-              <Button
-                text={t('add')}
-                intent="success"
-                disabled={typeof shoppingListSelectValue === 'undefined'}
-                onClick={() => {
-                  const items = itemsToBeAddedDialog.slice();
-                  setItemsToBeAddedDialog([]);
-                  setState((state) => ({ ...state, active: shoppingListSelectValue ?? '' }));
-                  void updateItems(shoppingListSelectValue ?? '', items, 'POST');
-                }}
-              />
-            </>
-          }
-        />
-      </Dialog>
+        <Radio.Group value={shoppingListSelectValue} onChange={setShoppingListSelectValue}>
+          <Stack gap="sm">
+            {Object.entries(state.lists).map(([key, value]) => (
+              <Radio key={key} value={key} label={value.name ?? 'Private'} />
+            ))}
+          </Stack>
+        </Radio.Group>
+        <Group justify="flex-end" gap="xs" mt="md">
+          <Button variant="default" onClick={() => setItemsToBeAddedDialog([])}>
+            {t('cancel')}
+          </Button>
+          <Button
+            color="green"
+            disabled={typeof shoppingListSelectValue === 'undefined'}
+            onClick={() => {
+              const items = itemsToBeAddedDialog.slice();
+              setItemsToBeAddedDialog([]);
+              setState((state) => ({ ...state, active: shoppingListSelectValue ?? '' }));
+              void updateItems(shoppingListSelectValue ?? '', items, 'POST');
+            }}
+          >
+            {t('add')}
+          </Button>
+        </Group>
+      </Modal>
       {mobile && (
         <ShellHeader>
           {statusElement}
-          <Icon
-            className={classNames(
-              Classes.BUTTON,
-              Classes.MINIMAL,
-              state.active === userInfo?.username && Classes.DISABLED,
-            )}
-            icon="share"
-            intent="primary"
-            size={24}
+          <ActionIcon
+            variant="subtle"
+            size="lg"
+            aria-label={t('share')}
+            disabled={isPrivate}
             onClick={shareShoppingList}
-          />
-          <Icon
-            className={classNames(Classes.BUTTON, Classes.MINIMAL)}
-            icon="trash"
-            intent="warning"
-            size={24}
+          >
+            <IconShare size={22} />
+          </ActionIcon>
+          <ActionIcon
+            variant="subtle"
+            color="orange"
+            size="lg"
+            aria-label={t('deleteAll')}
             onClick={removeAllItems}
-          />
+          >
+            <IconTrash size={22} />
+          </ActionIcon>
         </ShellHeader>
       )}
-      <div className="body">
-        <div className="main-content">
-          <div className="shopping-list-wrapper">
-            <div className="shopping-list-head">
-              {authenticated ? (
-                <ShoppingListSelect
-                  onItemSelect={(key, value) => {
-                    if (!(key in state.lists)) {
-                      void updateShoppingLists(key, value.name ?? '', 'POST');
-                    }
-                    setState((state) =>
-                      update(state, {
-                        active: {
-                          $set: key,
-                        },
-                        lists: {
-                          $merge: {
-                            [key]: value,
-                          },
-                        },
-                      }),
-                    );
-                  }}
-                  onItemDelete={(key) =>
-                    setState((state) => {
-                      void updateShoppingLists(key, state.lists[key].name ?? '', 'DELETE');
-                      return update(state, {
-                        active: {
-                          $set: userInfo.username,
-                        },
-                        lists: {
-                          $unset: [key],
-                        },
-                      });
-                    })
+      <div className="main-content">
+        <Stack gap="md" className="shopping-list-wrapper">
+          <Group justify="space-between" wrap="wrap" gap="sm">
+            {authenticated ? (
+              <ListSwitcher
+                onItemSelect={(key, value) => {
+                  if (!(key in state.lists)) {
+                    void updateShoppingLists(key, value.name ?? '', 'POST');
                   }
-                  parentState={state}
-                />
-              ) : (
-                <H1>{`${state.lists[state.active].name} Shopping List`}</H1>
-              )}
-              {!authenticated && state.active !== '' && (
-                <Callout intent="primary" icon="mobile-phone" className="shopping-list-app-hint">
-                  <p>{t('sharedListAppHint')}</p>
-                  <Button
-                    icon="duplicate"
-                    text={t('copyLink')}
-                    onClick={() => void copySharedListLink()}
-                  />
-                </Callout>
-              )}
-              {!mobile && (
-                <div className="edit-container">
-                  {statusElement}
-                  <ButtonGroup vertical={false} alignText="right">
-                    <Tooltip
-                      content={
-                        state.active === userInfo?.username
-                          ? t('shoppingListNoShare')
-                          : t('shoppingListShare')
-                      }
-                      position="bottom"
-                    >
-                      <AnchorButton
-                        icon="share"
-                        variant={mobile ? 'minimal' : 'solid'}
-                        size={mobile ? 'large' : 'medium'}
-                        text={mobile ? undefined : t('share')}
-                        disabled={state.active === userInfo?.username}
-                        intent="primary"
-                        onClick={shareShoppingList}
-                      />
-                    </Tooltip>
-                    <Button
-                      text={t('deleteAll')}
-                      icon="trash"
-                      intent="warning"
-                      onClick={removeAllItems}
-                    />
-                  </ButtonGroup>
-                </div>
-              )}
-            </div>
-            <div className="shopping-list">
-              <DragDropContext onDragEnd={onDragEnd}>
-                <Droppable droppableId="droppable">
-                  {(provided) => (
-                    <div {...provided.droppableProps} ref={provided.innerRef}>
-                      {state.lists[state.active].items
-                        .filter((v) => !v.checked)
-                        .sort((v, w) => v.position - w.position)
-                        .map((item, index) => (
-                          <Draggable key={item.id} draggableId={item.id} index={index}>
-                            {(provided, snapshot) => (
-                              <div
-                                ref={provided.innerRef}
-                                {...provided.draggableProps}
-                                style={{
-                                  ...provided.draggableProps.style,
-                                }}
-                              >
-                                <ShoppingListItem
-                                  isDragging={snapshot.isDragging}
-                                  dragHandleProps={provided.dragHandleProps}
-                                  item={item}
-                                  deleteElement={deleteElement}
-                                  updateElement={updateElement}
-                                />
-                              </div>
-                            )}
-                          </Draggable>
-                        ))}
-                      {provided.placeholder}
-                    </div>
-                  )}
-                </Droppable>
-              </DragDropContext>
-              <NewShoppingListItem
-                onConfirm={(...itemsToBeAdded: string[]) => {
-                  const items = itemsToBeAdded.map((text, i) => {
-                    return {
-                      text: text,
-                      checked: false,
-                      addedTime: dayjs().toJSON(),
-                      id: uuidv4(),
-                      position:
-                        i +
-                        state.lists[state.active].items
-                          .filter((v) => !v.checked)
-                          .reduce((p, v) => Math.max(p, v.position), 0) +
-                        1,
-                    };
-                  });
                   setState((state) =>
-                    update(state, {
-                      lists: {
-                        [state.active]: {
-                          items: {
-                            $push: items,
-                          },
-                        },
-                      },
-                    }),
+                    update(state, { active: { $set: key }, lists: { $merge: { [key]: value } } }),
                   );
-                  void updateItems(state.active, items, 'POST');
                 }}
+                onItemDelete={(key) =>
+                  setState((state) => {
+                    void updateShoppingLists(key, state.lists[key].name ?? '', 'DELETE');
+                    return update(state, {
+                      active: { $set: userInfo.username },
+                      lists: { $unset: [key] },
+                    });
+                  })
+                }
+                parentState={state}
               />
-              {state.lists[state.active].items.filter((v) => v.checked).length > 0 && !mobile && (
-                <Divider />
-              )}
-              {state.lists[state.active].items.filter((v) => v.checked).length > 0 && (
+            ) : (
+              <Title order={2}>
+                {t('shoppingListName', { name: state.lists[state.active].name })}
+              </Title>
+            )}
+            {!mobile && (
+              <Group gap="sm" className="edit-container">
+                {statusElement}
+                <Tooltip label={isPrivate ? t('shoppingListNoShare') : t('shoppingListShare')}>
+                  <Button
+                    variant="light"
+                    leftSection={<IconShare size={16} />}
+                    data-disabled={isPrivate || undefined}
+                    onClick={isPrivate ? undefined : shareShoppingList}
+                  >
+                    {t('share')}
+                  </Button>
+                </Tooltip>
                 <Button
-                  variant="minimal"
-                  text={t('checkedItems', {
-                    count: state.lists[state.active].items.filter((v) => v.checked).length,
-                  })}
-                  icon={state.showChecked ? 'caret-down' : 'caret-right'}
-                  onClick={() =>
-                    setState((state) => ({ ...state, showChecked: !state.showChecked }))
-                  }
-                />
-              )}
-              <Collapse isOpen={state.showChecked}>
-                {state.lists[state.active].items
-                  .filter((v) => v.checked)
-                  .sort((v, w) => v.position - w.position)
-                  .map((item) => {
-                    return (
-                      <ShoppingListItem
-                        item={item}
-                        key={item.id}
-                        updateElement={updateElement}
-                        deleteElement={deleteElement}
-                        isDragging={false}
-                        dragHandleProps={null}
-                      />
-                    );
-                  })}
+                  variant="light"
+                  color="orange"
+                  leftSection={<IconTrash size={16} />}
+                  onClick={removeAllItems}
+                >
+                  {t('deleteAll')}
+                </Button>
+              </Group>
+            )}
+          </Group>
+          {!authenticated && state.active !== '' && (
+            <Alert
+              color="blue"
+              icon={<IconDeviceMobile size={20} />}
+              className="shopping-list-app-hint"
+            >
+              <Text size="sm">{t('sharedListAppHint')}</Text>
+              <Button
+                mt="xs"
+                size="xs"
+                variant="default"
+                leftSection={<IconCopy size={14} />}
+                onClick={() => void copySharedListLink()}
+              >
+                {t('copyLink')}
+              </Button>
+            </Alert>
+          )}
+          <LineListEditor
+            className="shopping-list"
+            items={unchecked}
+            onChange={setUnchecked}
+            create={(text) => ({
+              text,
+              checked: false,
+              addedTime: dayjs().toJSON(),
+              id: uuidv4(),
+              position: 0,
+            })}
+            addPlaceholder={t('addItem')}
+            commitOnBlur
+            renderPrefix={(item) => (
+              <Checkbox
+                size="md"
+                className="shopping-item-checkbox"
+                aria-label={item.text}
+                checked={false}
+                disabled={!isSynced(item)}
+                onChange={() => updateElement({ ...item, checked: true })}
+              />
+            )}
+          />
+          {checked.length > 0 && (
+            <div className="checked-items">
+              <Button
+                variant="subtle"
+                color="gray"
+                leftSection={
+                  state.showChecked ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />
+                }
+                onClick={() => setState((state) => ({ ...state, showChecked: !state.showChecked }))}
+              >
+                {t('checkedItems', { count: checked.length })}
+              </Button>
+              <Collapse expanded={state.showChecked}>
+                {checked.map((item) => (
+                  <Group
+                    key={item.id}
+                    gap={4}
+                    wrap="nowrap"
+                    className={`checked-item ${classes.checkedItem}`}
+                  >
+                    <div className={classes.handleSpace} />
+                    <Checkbox
+                      size="md"
+                      className="shopping-item-checkbox"
+                      aria-label={item.text}
+                      checked
+                      onChange={() => updateElement({ ...item, checked: false })}
+                    />
+                    <Text c="dimmed" td="line-through" className={classes.checkedText}>
+                      {item.text}
+                    </Text>
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      size="lg"
+                      aria-label={t('removeLine')}
+                      onClick={() => deleteElement(item)}
+                    >
+                      <IconX size={18} />
+                    </ActionIcon>
+                  </Group>
+                ))}
               </Collapse>
             </div>
-          </div>
-        </div>
+          )}
+        </Stack>
       </div>
     </>
   );

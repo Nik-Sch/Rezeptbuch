@@ -1,0 +1,33 @@
+.switcher {
+  min-width: 0;
+}
+
+.listButton {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.listTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.checkedItem {
+  padding-block: 2px;
+}
+
+/* lines up with the editor's drag handles */
+.handleSpace {
+  width: 34px;
+  flex: none;
+}
+
+.checkedText {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 12px;
+  overflow-wrap: anywhere;
+}

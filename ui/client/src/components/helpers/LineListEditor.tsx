@@ -17,6 +17,8 @@ interface IProps<T extends ILine> {
   create: (text: string) => T;
   addPlaceholder: string;
   renderPrefix?: (item: T) => ReactNode;
+  /** text edits reach `onChange` on blur/Enter only, e.g. when every change is synced */
+  commitOnBlur?: boolean;
   className?: string;
 }
 
@@ -40,6 +42,14 @@ export function LineListEditor<T extends ILine>(props: IProps<T>) {
   const addInput = useRef<HTMLInputElement>(null);
   const [focus, setFocus] = useState<{ id: string; caret: number }>();
   const [newText, setNewText] = useState('');
+  // uncommitted text per line id (commitOnBlur)
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const dropDraft = (id: string) =>
+    setDrafts((d) => {
+      const rest = { ...d };
+      delete rest[id];
+      return rest;
+    });
 
   useEffect(() => {
     if (focus) {
@@ -53,9 +63,32 @@ export function LineListEditor<T extends ILine>(props: IProps<T>) {
   const setText = (index: number, text: string) =>
     onChange(items.map((item, i) => (i === index ? { ...item, text } : item)));
 
-  const remove = (index: number) => onChange(items.filter((_, i) => i !== index));
+  const edit = (index: number, text: string) => {
+    if (props.commitOnBlur) {
+      setDrafts((d) => ({ ...d, [items[index].id]: text }));
+    } else {
+      setText(index, text);
+    }
+  };
+
+  const commit = (index: number) => {
+    const item = items[index];
+    const draft = drafts[item.id];
+    if (typeof draft !== 'undefined') {
+      dropDraft(item.id);
+      if (draft !== item.text) {
+        setText(index, draft);
+      }
+    }
+  };
+
+  const remove = (index: number) => {
+    dropDraft(items[index].id);
+    onChange(items.filter((_, i) => i !== index));
+  };
 
   const insertAfter = (index: number, current: string, lines: string[]) => {
+    dropDraft(items[index].id);
     const created = lines.map(create);
     const next = items.slice();
     next.splice(index, 1, { ...items[index], text: current }, ...created);
@@ -153,9 +186,10 @@ export function LineListEditor<T extends ILine>(props: IProps<T>) {
                             inputs.current.delete(item.id);
                           }
                         }}
-                        value={item.text}
+                        value={drafts[item.id] ?? item.text}
                         enterKeyHint="next"
-                        onChange={(event) => setText(index, event.currentTarget.value)}
+                        onChange={(event) => edit(index, event.currentTarget.value)}
+                        onBlur={() => commit(index)}
                         onKeyDown={(event) => handleKeyDown(index, event)}
                         onPaste={(event) => handlePaste(index, event)}
                       />

@@ -1,25 +1,26 @@
 import {
-  Alert,
+  ActionIcon,
+  Badge,
   Button,
-  Classes,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  H2,
-  HTMLSelect,
-  HTMLTable,
-  InputGroup,
+  Group,
+  Modal,
+  NativeSelect,
+  PasswordInput,
   Switch,
-  Tab,
+  Table,
   Tabs,
-  Tag,
+  Text,
+  TextInput,
+  Title,
   Tooltip,
-} from '@blueprintjs/core';
+} from '@mantine/core';
+import { modals } from '@mantine/modals';
+import { IconClockPlus, IconKey, IconPlus, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import 'dayjs/locale/de';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import { useCallback, useEffect, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import i18n from '../../util/i18n';
@@ -33,8 +34,6 @@ import {
   IAdminUser,
 } from '../../util/Network';
 import { notify } from '../../util/notify';
-import { useMobile } from '../helpers/CustomHooks';
-import './Admin.scss';
 
 dayjs.extend(localizedFormat);
 dayjs.extend(relativeTime);
@@ -78,17 +77,38 @@ function showResult(ok: boolean, message: string) {
 
 function DeleteButton(props: { blockedReason?: string; onClick: () => void }) {
   const [t] = useTranslation();
-  // a disabled button gets no hover events, so the span carries the reason
+  const blocked = props.blockedReason !== undefined;
   return (
-    <span title={props.blockedReason ?? t('delete')}>
-      <Button
-        variant="minimal"
-        icon="trash"
-        intent="danger"
-        disabled={props.blockedReason !== undefined}
-        onClick={props.onClick}
-      />
-    </span>
+    <Tooltip label={props.blockedReason ?? t('delete')}>
+      <ActionIcon
+        variant="subtle"
+        color="red"
+        aria-label={t('delete')}
+        data-disabled={blocked || undefined}
+        onClick={blocked ? undefined : props.onClick}
+      >
+        <IconTrash size={18} />
+      </ActionIcon>
+    </Tooltip>
+  );
+}
+
+function confirmDelete(message: string, onConfirm: () => void) {
+  modals.openConfirmModal({
+    title: message,
+    labels: { confirm: i18n.t('delete'), cancel: i18n.t('cancel') },
+    confirmProps: { color: 'red' },
+    onConfirm,
+  });
+}
+
+function AdminTable(props: { children: ReactNode }) {
+  return (
+    <Table.ScrollContainer minWidth={500} mb="lg">
+      <Table striped verticalSpacing={4} className="admin-table">
+        {props.children}
+      </Table>
+    </Table.ScrollContainer>
   );
 }
 
@@ -104,7 +124,6 @@ function Users({ users, groups, reloadUsers, reloadGroups }: IUsersProps) {
   const [newGroup, setNewGroup] = useState('');
   const [passwordUser, setPasswordUser] = useState<IAdminUser>();
   const [password, setPassword] = useState('');
-  const [toDelete, setToDelete] = useState<{ path: string; name: string }>();
 
   const reload = () => {
     reloadUsers();
@@ -121,13 +140,13 @@ function Users({ users, groups, reloadUsers, reloadGroups }: IUsersProps) {
     if (ok) setNewGroup('');
     reloadGroups();
   };
-  const confirmDelete = async () => {
-    if (!toDelete) return;
-    const ok = await adminSend('DELETE', toDelete.path);
-    showResult(ok, ok ? t('adminDeleted', { name: toDelete.name }) : t('adminError'));
-    setToDelete(undefined);
-    reload();
-  };
+  const remove = (path: string, name: string) =>
+    confirmDelete(t('adminConfirmDelete', { name }), () => {
+      void adminSend('DELETE', path).then((ok) => {
+        showResult(ok, ok ? t('adminDeleted', { name }) : t('adminError'));
+        reload();
+      });
+    });
   const savePassword = async () => {
     if (!passwordUser) return;
     const ok = await adminSend('PUT', `users/${passwordUser.id}/password`, { password });
@@ -140,55 +159,65 @@ function Users({ users, groups, reloadUsers, reloadGroups }: IUsersProps) {
 
   return (
     <>
-      <div className="admin-table">
-        <HTMLTable compact striped>
-          <thead>
-            <tr>
-              <th>{t('adminUser')}</th>
-              <th>{t('adminGroup')}</th>
-              <th>{t('adminReadOnly')}</th>
-              <th>{t('recipes')}</th>
-              <th>{t('adminCreated')}</th>
-              <th>{t('adminLastSeen')}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {users?.map((user) => (
-              <tr key={user.id}>
-                <td>
-                  {user.user} {user.isAdmin && <Tag minimal>{t('admin')}</Tag>}
-                  {user.groupId === PENDING_GROUP && (
-                    <Tag intent="warning" minimal>
-                      {t('adminPending')}
-                    </Tag>
+      <AdminTable>
+        <thead>
+          <tr>
+            <th>{t('adminUser')}</th>
+            <th>{t('adminGroup')}</th>
+            <th>{t('adminReadOnly')}</th>
+            <th>{t('recipes')}</th>
+            <th>{t('adminCreated')}</th>
+            <th>{t('adminLastSeen')}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {users?.map((user) => (
+            <tr key={user.id}>
+              <td>
+                <Group gap={6} wrap="nowrap">
+                  {user.user}
+                  {user.isAdmin && (
+                    <Badge variant="light" size="sm">
+                      {t('admin')}
+                    </Badge>
                   )}
-                </td>
-                <td>
-                  <HTMLSelect
-                    className="admin-group-select"
-                    minimal
-                    value={user.groupId}
-                    options={groups?.map((g) => ({ value: g.id, label: g.name })) ?? []}
-                    onChange={(e) => void update(user, { groupId: Number(e.currentTarget.value) })}
-                  />
-                </td>
-                <td>
-                  <Switch
-                    checked={user.readOnly}
-                    onChange={(e) => void update(user, { readOnly: e.currentTarget.checked })}
-                  />
-                </td>
-                <td>{user.recipeCount}</td>
-                <td>{formatTime(user.createdAt)}</td>
-                <td>{formatTime(user.lastSeen)}</td>
-                <td>
-                  <Button
-                    variant="minimal"
-                    icon="key"
-                    title={t('adminSetPassword')}
-                    onClick={() => setPasswordUser(user)}
-                  />
+                  {user.groupId === PENDING_GROUP && (
+                    <Badge variant="light" color="orange" size="sm">
+                      {t('adminPending')}
+                    </Badge>
+                  )}
+                </Group>
+              </td>
+              <td>
+                <NativeSelect
+                  miw="10em"
+                  size="xs"
+                  value={String(user.groupId)}
+                  data={groups?.map((g) => ({ value: String(g.id), label: g.name })) ?? []}
+                  onChange={(e) => void update(user, { groupId: Number(e.currentTarget.value) })}
+                />
+              </td>
+              <td>
+                <Switch
+                  checked={user.readOnly}
+                  onChange={(e) => void update(user, { readOnly: e.currentTarget.checked })}
+                />
+              </td>
+              <td>{user.recipeCount}</td>
+              <td>{formatTime(user.createdAt)}</td>
+              <td>{formatTime(user.lastSeen)}</td>
+              <td>
+                <Group gap={4} wrap="nowrap">
+                  <Tooltip label={t('adminSetPassword')}>
+                    <ActionIcon
+                      variant="subtle"
+                      aria-label={t('adminSetPassword')}
+                      onClick={() => setPasswordUser(user)}
+                    >
+                      <IconKey size={18} />
+                    </ActionIcon>
+                  </Tooltip>
                   <DeleteButton
                     blockedReason={
                       user.isAdmin
@@ -201,67 +230,74 @@ function Users({ users, groups, reloadUsers, reloadGroups }: IUsersProps) {
                             })
                           : undefined
                     }
-                    onClick={() => setToDelete({ path: `users/${user.id}`, name: user.user })}
+                    onClick={() => remove(`users/${user.id}`, user.user)}
                   />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </HTMLTable>
-      </div>
-
-      <div className="admin-table">
-        <HTMLTable compact striped>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>{t('adminGroup')}</th>
-              <th>{t('adminUsers')}</th>
-              <th>{t('recipes')}</th>
-              <th />
+                </Group>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {groups?.map((group) => (
-              <tr key={group.id}>
-                <td>{group.id}</td>
-                <td>{group.name}</td>
-                <td>{group.userCount}</td>
-                <td>{group.recipeCount}</td>
-                <td>
-                  <DeleteButton
-                    blockedReason={
-                      group.id === PENDING_GROUP
-                        ? t('adminCannotDeletePending')
-                        : group.userCount > 0
-                          ? t('adminGroupHasUsers')
-                          : undefined
-                    }
-                    onClick={() => setToDelete({ path: `groups/${group.id}`, name: group.name })}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </HTMLTable>
-      </div>
+          ))}
+        </tbody>
+      </AdminTable>
+
+      <AdminTable>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>{t('adminGroup')}</th>
+            <th>{t('adminUsers')}</th>
+            <th>{t('recipes')}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {groups?.map((group) => (
+            <tr key={group.id}>
+              <td>{group.id}</td>
+              <td>{group.name}</td>
+              <td>{group.userCount}</td>
+              <td>{group.recipeCount}</td>
+              <td>
+                <DeleteButton
+                  blockedReason={
+                    group.id === PENDING_GROUP
+                      ? t('adminCannotDeletePending')
+                      : group.userCount > 0
+                        ? t('adminGroupHasUsers')
+                        : undefined
+                  }
+                  onClick={() => remove(`groups/${group.id}`, group.name)}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </AdminTable>
       <form
-        className="admin-new-group"
         onSubmit={(e) => {
           e.preventDefault();
           void addGroup();
         }}
       >
-        <InputGroup
-          value={newGroup}
-          placeholder={t('adminNewGroup')}
-          onChange={(e) => setNewGroup(e.currentTarget.value)}
-        />
-        <Button type="submit" icon="add" disabled={newGroup.trim() === ''} />
+        <Group gap="xs" maw={320} mb="lg" wrap="nowrap">
+          <TextInput
+            flex={1}
+            value={newGroup}
+            placeholder={t('adminNewGroup')}
+            onChange={(e) => setNewGroup(e.currentTarget.value)}
+          />
+          <ActionIcon
+            type="submit"
+            size="lg"
+            aria-label={t('adminNewGroup')}
+            disabled={newGroup.trim() === ''}
+          >
+            <IconPlus size={18} />
+          </ActionIcon>
+        </Group>
       </form>
 
-      <Dialog
-        isOpen={passwordUser !== undefined}
+      <Modal
+        opened={passwordUser !== undefined}
         title={`${t('adminSetPassword')}: ${passwordUser?.user ?? ''}`}
         onClose={() => setPasswordUser(undefined)}
       >
@@ -271,35 +307,20 @@ function Users({ users, groups, reloadUsers, reloadGroups }: IUsersProps) {
             void savePassword();
           }}
         >
-          <DialogBody>
-            <InputGroup
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              placeholder={t('password')}
-              onChange={(e) => setPassword(e.currentTarget.value)}
-            />
-          </DialogBody>
-          <DialogFooter
-            actions={
-              <Button type="submit" intent="primary" disabled={password.length < 8}>
-                {t('save')}
-              </Button>
-            }
+          <PasswordInput
+            data-autofocus
+            autoComplete="new-password"
+            value={password}
+            placeholder={t('password')}
+            onChange={(e) => setPassword(e.currentTarget.value)}
           />
+          <Group justify="flex-end" mt="md">
+            <Button type="submit" disabled={password.length < 8}>
+              {t('save')}
+            </Button>
+          </Group>
         </form>
-      </Dialog>
-      <Alert
-        isOpen={toDelete !== undefined}
-        intent="danger"
-        icon="trash"
-        confirmButtonText={t('delete')}
-        cancelButtonText={t('cancel')}
-        onConfirm={() => void confirmDelete()}
-        onCancel={() => setToDelete(undefined)}
-      >
-        {t('adminConfirmDelete', { name: toDelete?.name ?? '' })}
-      </Alert>
+      </Modal>
     </>
   );
 }
@@ -320,103 +341,88 @@ function Stats() {
       .reduce((total, [, count]) => total + count, 0);
 
   return (
-    <div className="admin-table">
-      <HTMLTable compact striped>
-        <thead>
-          <tr>
-            <th>{t('adminMonth')}</th>
-            <th>{t('adminVisits')}</th>
-            {STATS_COLUMNS.map((c) => (
-              <th key={c.value}>{c.label}</th>
-            ))}
-            <th>{t('adminActiveUsers')}</th>
-            <th>{t('adminNewRecipes')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {months.map((month) => (
-            <tr key={month}>
-              <td>{month}</td>
-              <td>{sum(month)}</td>
-              {STATS_COLUMNS.map((c) => (
-                <td key={c.value}>{sum(month, c.index, c.value)}</td>
-              ))}
-              <td>{stats.activeUsers[month] ?? 0}</td>
-              <td>{stats.recipes[month] ?? 0}</td>
-            </tr>
+    <AdminTable>
+      <thead>
+        <tr>
+          <th>{t('adminMonth')}</th>
+          <th>{t('adminVisits')}</th>
+          {STATS_COLUMNS.map((c) => (
+            <th key={c.value}>{c.label}</th>
           ))}
-        </tbody>
-      </HTMLTable>
-    </div>
+          <th>{t('adminActiveUsers')}</th>
+          <th>{t('adminNewRecipes')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {months.map((month) => (
+          <tr key={month}>
+            <td>{month}</td>
+            <td>{sum(month)}</td>
+            {STATS_COLUMNS.map((c) => (
+              <td key={c.value}>{sum(month, c.index, c.value)}</td>
+            ))}
+            <td>{stats.activeUsers[month] ?? 0}</td>
+            <td>{stats.recipes[month] ?? 0}</td>
+          </tr>
+        ))}
+      </tbody>
+    </AdminTable>
   );
 }
 
 function ShoppingLists() {
   const [t] = useTranslation();
   const [lists, reload] = useAdminData<IAdminShoppingList[]>('shoppingLists');
-  const [toDelete, setToDelete] = useState<string>();
 
-  const deleteList = async () => {
-    const ok = await adminSend('DELETE', `shoppingLists/${toDelete ?? ''}`);
-    showResult(ok, ok ? t('adminListDeleted') : t('adminError'));
-    setToDelete(undefined);
-    reload();
-  };
+  const deleteList = (id: string) =>
+    confirmDelete(t('adminConfirmDeleteList'), () => {
+      void adminSend('DELETE', `shoppingLists/${id}`).then((ok) => {
+        showResult(ok, ok ? t('adminListDeleted') : t('adminError'));
+        reload();
+      });
+    });
 
   return (
-    <div className="admin-table">
-      <HTMLTable compact striped>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>{t('adminListName')}</th>
-            <th>{t('adminSubscribers')}</th>
-            <th>{t('adminItems')}</th>
-            <th>{t('adminLastUpdated')}</th>
-            <th />
+    <AdminTable>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>{t('adminListName')}</th>
+          <th>{t('adminSubscribers')}</th>
+          <th>{t('adminItems')}</th>
+          <th>{t('adminLastUpdated')}</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {lists?.map((list) => (
+          <tr key={list.id}>
+            <td>
+              <Link
+                to={`/shoppingLists/${list.id}/${encodeURIComponent(list.subscribers[0]?.name ?? list.id)}`}
+              >
+                {list.id.slice(0, 8)}
+              </Link>
+            </td>
+            <td>{list.subscribers[0]?.name}</td>
+            <td>
+              {list.subscribers.length === 0 ? (
+                <Badge variant="light" color="orange" size="sm">
+                  {t('adminOrphaned')}
+                </Badge>
+              ) : (
+                list.subscribers.map((s) => s.user).join(', ')
+              )}
+            </td>
+            <td>{list.itemCount}</td>
+            <td>{formatTime(list.lastUpdated)}</td>
+            <td>
+              <DeleteButton onClick={() => deleteList(list.id)} />
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          {lists?.map((list) => (
-            <tr key={list.id}>
-              <td>
-                <Link
-                  to={`/shoppingLists/${list.id}/${encodeURIComponent(list.subscribers[0]?.name ?? list.id)}`}
-                >
-                  {list.id.slice(0, 8)}
-                </Link>
-              </td>
-              <td>{list.subscribers[0]?.name}</td>
-              <td>
-                {list.subscribers.length === 0 ? (
-                  <Tag intent="warning" minimal>
-                    {t('adminOrphaned')}
-                  </Tag>
-                ) : (
-                  list.subscribers.map((s) => s.user).join(', ')
-                )}
-              </td>
-              <td>{list.itemCount}</td>
-              <td>{formatTime(list.lastUpdated)}</td>
-              <td>
-                <DeleteButton onClick={() => setToDelete(list.id)} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </HTMLTable>
-      <Alert
-        isOpen={toDelete !== undefined}
-        intent="danger"
-        icon="trash"
-        confirmButtonText={t('delete')}
-        cancelButtonText={t('cancel')}
-        onConfirm={() => void deleteList()}
-        onCancel={() => setToDelete(undefined)}
-      >
-        {t('adminConfirmDeleteList')}
-      </Alert>
-    </div>
+        ))}
+      </tbody>
+    </AdminTable>
   );
 }
 
@@ -431,85 +437,92 @@ function UniqueRecipes() {
   };
 
   return (
-    <div className="admin-table">
-      <HTMLTable compact striped>
-        <thead>
-          <tr>
-            <th>{t('adminTitle')}</th>
-            <th>{t('adminExpires')}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {recipes?.map((recipe) => {
-            const expiry = dayjs().add(recipe.expiresIn, 'second').locale(i18n.language);
-            return (
-              <tr key={recipe.id}>
-                <td>
-                  <Link to={`/uniqueRecipes/${recipe.id}`}>{recipe.title ?? recipe.id}</Link>
-                </td>
-                <td>
-                  <Tooltip content={expiry.format('L LT')} placement="top">
-                    <Tag
-                      minimal
-                      intent={recipe.expiresIn < EXPIRY_WARNING_SECONDS ? 'warning' : 'none'}
-                    >
-                      {expiry.fromNow()}
-                    </Tag>
-                  </Tooltip>
-                </td>
-                <td>
-                  <Button
-                    variant="minimal"
-                    icon="time"
-                    title={t('adminExtendLink')}
+    <AdminTable>
+      <thead>
+        <tr>
+          <th>{t('adminTitle')}</th>
+          <th>{t('adminExpires')}</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {recipes?.map((recipe) => {
+          const expiry = dayjs().add(recipe.expiresIn, 'second').locale(i18n.language);
+          return (
+            <tr key={recipe.id}>
+              <td>
+                <Link to={`/uniqueRecipes/${recipe.id}`}>{recipe.title ?? recipe.id}</Link>
+              </td>
+              <td>
+                <Tooltip label={expiry.format('L LT')}>
+                  <Badge
+                    variant="light"
+                    size="sm"
+                    color={recipe.expiresIn < EXPIRY_WARNING_SECONDS ? 'orange' : 'gray'}
+                  >
+                    {expiry.fromNow()}
+                  </Badge>
+                </Tooltip>
+              </td>
+              <td>
+                <Tooltip label={t('adminExtendLink')}>
+                  <ActionIcon
+                    variant="subtle"
+                    aria-label={t('adminExtendLink')}
                     onClick={() => void extend(recipe.id)}
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </HTMLTable>
-    </div>
+                  >
+                    <IconClockPlus size={18} />
+                  </ActionIcon>
+                </Tooltip>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </AdminTable>
   );
 }
 
 export default function Admin() {
   const [t] = useTranslation();
-  const mobile = useMobile();
   // loaded here so the users request doubles as the access check (the api enforces it)
   const [users, reloadUsers, denied] = useAdminData<IAdminUser[]>('users');
   const [groups, reloadGroups] = useAdminData<IAdminGroup[]>('groups');
 
   return (
-    <>
-      <div className="body">
-        <div className="main-content admin">
-          <H2>{t('admin')}</H2>
-          {denied ? (
-            <p className={Classes.TEXT_MUTED}>{t('adminNoAccess')}</p>
-          ) : (
-            <Tabs id="admin-tabs" renderActiveTabPanelOnly size={mobile ? 'medium' : 'large'}>
-              <Tab
-                id="users"
-                title={t('adminUsers')}
-                panel={
-                  <Users
-                    users={users}
-                    groups={groups}
-                    reloadUsers={reloadUsers}
-                    reloadGroups={reloadGroups}
-                  />
-                }
-              />
-              <Tab id="stats" title={t('adminStats')} panel={<Stats />} />
-              <Tab id="lists" title={t('shoppingList')} panel={<ShoppingLists />} />
-              <Tab id="links" title={t('adminSharedRecipes')} panel={<UniqueRecipes />} />
-            </Tabs>
-          )}
-        </div>
-      </div>
-    </>
+    <div className="main-content admin">
+      <Title order={2} mb="md">
+        {t('admin')}
+      </Title>
+      {denied ? (
+        <Text c="dimmed">{t('adminNoAccess')}</Text>
+      ) : (
+        <Tabs defaultValue="users" keepMounted={false}>
+          <Tabs.List mb="md">
+            <Tabs.Tab value="users">{t('adminUsers')}</Tabs.Tab>
+            <Tabs.Tab value="stats">{t('adminStats')}</Tabs.Tab>
+            <Tabs.Tab value="lists">{t('shoppingList')}</Tabs.Tab>
+            <Tabs.Tab value="links">{t('adminSharedRecipes')}</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="users">
+            <Users
+              users={users}
+              groups={groups}
+              reloadUsers={reloadUsers}
+              reloadGroups={reloadGroups}
+            />
+          </Tabs.Panel>
+          <Tabs.Panel value="stats">
+            <Stats />
+          </Tabs.Panel>
+          <Tabs.Panel value="lists">
+            <ShoppingLists />
+          </Tabs.Panel>
+          <Tabs.Panel value="links">
+            <UniqueRecipes />
+          </Tabs.Panel>
+        </Tabs>
+      )}
+    </div>
   );
 }

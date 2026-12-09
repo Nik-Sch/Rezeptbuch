@@ -38,12 +38,12 @@ async function openRecipeInEditMode(page: Page, title: string, loadedText: strin
 
 test.describe('overlays (desktop)', () => {
   // Open-only: confirming creates a persistent user list with no clean delete path.
-  test('visual: shopping-list create popover', async ({ page }) => {
+  test('visual: shopping-list create modal', async ({ page }) => {
     await page.goto('/shoppingList');
-    await page.locator('.bp6-button:has(.bp6-icon-add)').first().click();
-    await expect(page.getByPlaceholder('Shopping List Name...')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Create' })).toBeVisible();
-    await shot(page.locator('.bp6-popover').last(), 'popover-shopping-list-create.png');
+    await page.getByRole('button', { name: 'New Shopping List' }).click();
+    const modal = page.getByRole('dialog', { name: 'Create new shopping list' });
+    await expect(modal.getByPlaceholder('Shopping List Name...')).toBeVisible();
+    await shot(modal, 'modal-shopping-list-create.png');
   });
 
   test('comment menu + delete confirm', async ({ page }) => {
