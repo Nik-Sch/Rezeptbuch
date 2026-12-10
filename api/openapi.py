@@ -24,6 +24,7 @@ REQUESTS: list[type[BaseModel]] = [
     payloads.AdminUserPatch,
     payloads.AdminPassword,
     payloads.GroupIn,
+    payloads.FeedbackIn,
 ]
 RESPONSES: list[type[BaseModel]] = [
     models.User,
@@ -33,6 +34,7 @@ RESPONSES: list[type[BaseModel]] = [
     models.AdminUser,
     models.Group,
     models.UniqueRecipeLink,
+    models.Feedback,
 ]
 # from "  schemas:" up to the next components entry
 BLOCK = re.compile(r"(?ms)^  schemas:\n.*?(?=^  \w)")

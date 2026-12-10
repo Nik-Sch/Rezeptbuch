@@ -39,6 +39,9 @@ interface IRecipe {
   userId: number;
 }
 
+// recipe pushes carry the bare recipe; other pushes have a type
+type PushData = IRecipe | { type: string; title: string; body: string; url: string };
+
 self.addEventListener('push', (event) => {
   console.log('[Service Worker] Push Received.');
   if (event.data === null) {
@@ -46,17 +49,18 @@ self.addEventListener('push', (event) => {
     return;
   }
   console.log(`[Service Worker] Push had this data: "${event.data.text()}"`);
-  const recipe = event.data.json() as IRecipe | null;
-  const body = recipe?.title ?? '';
+  const data = event.data.json() as PushData | null;
+  const message = data && 'type' in data ? data : undefined;
+  const recipe = message ? undefined : (data as IRecipe | null);
 
-  const title = 'A new recipe was added!';
+  const title = message?.title ?? 'A new recipe was added!';
   const options = {
-    body: body,
+    body: message?.body ?? recipe?.title ?? '',
     icon: `/android-chrome-512x512.png`,
     badge: `/mstile-144x144.png`,
-    data: recipe,
+    data,
     renotify: true, // vibrate again for a new notification
-    tag: 'new-recipe',
+    tag: message?.type ?? 'new-recipe',
     vibrate: [250],
   };
 
@@ -67,8 +71,8 @@ self.addEventListener('notificationclick', (event) => {
   console.log('[Service Worker] Notification click Received.');
 
   event.notification.close();
-  const data = event.notification.data as IRecipe;
-  const url = data?.id ? `/recipes/${data.id}` : `/`;
+  const data = event.notification.data as PushData | null;
+  const url = data && 'type' in data ? data.url : data?.id ? `/recipes/${data.id}` : `/`;
 
   // This looks to see if the current is already open and
   // focuses if it is

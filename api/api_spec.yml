@@ -497,6 +497,23 @@ paths:
         '401':
           $ref: '#/components/responses/error'
 
+  /feedback:
+    post:
+      summary: Send feedback to the admins
+      description: Stored for the admin page; admins' subscribed devices get a push.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackIn'
+      responses:
+        '204':
+          description: Sent.
+        '400':
+          $ref: '#/components/responses/error'
+        '401':
+          $ref: '#/components/responses/error'
+
   /admin/stats:
     get:
       summary: Platform statistics (admin only)
@@ -728,6 +745,38 @@ paths:
         '400':
           $ref: '#/components/responses/error'
         '403':
+          $ref: '#/components/responses/error'
+
+  /admin/feedback:
+    get:
+      summary: All feedback, newest first (admin only)
+      responses:
+        '200':
+          description: Feedback.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Feedback'
+        '403':
+          $ref: '#/components/responses/error'
+
+  /admin/feedback/{feedbackId}:
+    delete:
+      summary: Delete a feedback message (admin only)
+      parameters:
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted.
+        '403':
+          $ref: '#/components/responses/error'
+        '404':
           $ref: '#/components/responses/error'
 
   /admin/uniqueRecipes:
@@ -1064,6 +1113,47 @@ components:
       - y
       - width
       - height
+      type: object
+    Feedback:
+      properties:
+        id:
+          type: integer
+        user:
+          type: string
+        message:
+          type: string
+        path:
+          type: string
+        version:
+          type: string
+        createdAt:
+          anyOf:
+          - type: integer
+          - type: 'null'
+      required:
+      - id
+      - user
+      - message
+      - path
+      - version
+      - createdAt
+      type: object
+    FeedbackIn:
+      properties:
+        message:
+          type: string
+        path:
+          default: ''
+          description: The page the feedback was sent from.
+          maxLength: 255
+          type: string
+        version:
+          default: ''
+          description: The client's app version.
+          maxLength: 64
+          type: string
+      required:
+      - message
       type: object
     Group:
       properties:
