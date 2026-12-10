@@ -50,6 +50,13 @@ def test_user_columns_are_added():
     assert USER_COLUMNS <= cur.columns
 
 
+def test_feedback_table_is_created():
+    cur = run({"recipe.images"} | USER_COLUMNS)
+    assert any(
+        q.startswith("CREATE TABLE IF NOT EXISTS `feedback`") for q in cur.statements
+    )
+
+
 def test_migrations_are_idempotent():
     cur = run({"recipe.id", "recipe.images"} | USER_COLUMNS)
     assert not any(q.startswith(("ALTER", "UPDATE")) for q in cur.statements)

@@ -48,7 +48,24 @@ def userAdminAndActivity(cur: Any):
             logger.info("added user.%s", column)
 
 
-MIGRATIONS: list[Callable[[Any], None]] = [recipeImages, userAdminAndActivity]
+def feedback(cur: Any):
+    """Messages users send to the admins."""
+    cur.execute(
+        "CREATE TABLE IF NOT EXISTS `feedback` ("
+        "`id` int(11) NOT NULL AUTO_INCREMENT, "
+        "`userId` int(11) NOT NULL, "
+        "`message` text NOT NULL, "
+        "`path` varchar(255) NOT NULL DEFAULT '', "
+        "`version` varchar(64) NOT NULL DEFAULT '', "
+        "`createdAt` timestamp NOT NULL DEFAULT current_timestamp(), "
+        "PRIMARY KEY (`id`), "
+        "CONSTRAINT `feedback_user` FOREIGN KEY (`userId`) REFERENCES `user` (`id`) "
+        "ON DELETE CASCADE"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;"
+    )
+
+
+MIGRATIONS: list[Callable[[Any], None]] = [recipeImages, userAdminAndActivity, feedback]
 
 
 def run(conn: Any):
