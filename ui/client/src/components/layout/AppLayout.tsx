@@ -89,7 +89,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
   ];
 
   return (
-    <ShellSlotsContext.Provider value={{ header, navbar }}>
+    <ShellSlotsContext.Provider value={{ header, navbar, menuOpened: opened }}>
       <AppShell
         className={classes.root}
         header={{ height: 60, collapsed: !mobile }}
@@ -153,20 +153,22 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
                   className={classes.navLink}
                 />
               )}
-              {getUserInfo() && (
-                <NavLink
-                  component="button"
-                  label={t('feedback')}
-                  leftSection={<IconMessage size={20} />}
-                  onClick={feedback.open}
-                  className={classes.navLink}
-                />
-              )}
             </Stack>
             <div ref={setNavbar} className="navbar-slot" />
-            <Box mt="auto">
+            <Group mt="auto" justify="space-between" wrap="nowrap">
               <AppVersion />
-            </Box>
+              {getUserInfo() && (
+                <Button
+                  variant="subtle"
+                  color="gray"
+                  size="compact-xs"
+                  leftSection={<IconMessage size={14} />}
+                  onClick={feedback.open}
+                >
+                  {t('feedback')}
+                </Button>
+              )}
+            </Group>
           </Stack>
         </AppShell.Navbar>
 

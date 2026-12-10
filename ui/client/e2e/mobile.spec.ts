@@ -122,7 +122,9 @@ test.describe('mobile - authed', () => {
     await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
 
+    await expect(page.locator('.fab-add')).toBeVisible();
     await page.locator('.menu-burger').click();
+    await expect(page.locator('.fab-add')).toHaveCount(0);
     await page.locator('.settings .color-scheme-control label', { hasText: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
 
