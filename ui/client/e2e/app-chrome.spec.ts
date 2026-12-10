@@ -41,6 +41,19 @@ test.describe('app chrome', () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  test('ctrl+enter sends the feedback', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('E2E Chocolate Cake')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Feedback' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Send feedback' });
+    await dialog.getByRole('textbox').fill('E2E feedback via shortcut');
+    await dialog.getByRole('textbox').press('Control+Enter');
+
+    await expect(page.getByText('Thanks for your feedback!')).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+  });
+
   // The light recipe list is already captured by recipe-list.spec; here we only
   // snapshot the dark theme to avoid a duplicate light-mode baseline.
   test('visual: recipe list (dark theme)', async ({ page }) => {

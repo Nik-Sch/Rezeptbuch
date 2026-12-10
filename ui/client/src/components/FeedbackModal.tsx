@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Group, Modal, Text, Textarea } from '@mantine/core';
+import { getHotkeyHandler } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { sendFeedback } from '../util/Network';
 import { notify } from '../util/notify';
@@ -11,7 +12,10 @@ export default function FeedbackModal(props: { opened: boolean; onClose: () => v
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
 
+  const canSend = !sending && message.trim() !== '';
+
   const send = async () => {
+    if (!canSend) return;
     setSending(true);
     const ok = await sendFeedback(message);
     setSending(false);
@@ -45,6 +49,7 @@ export default function FeedbackModal(props: { opened: boolean; onClose: () => v
           aria-label={t('feedbackTitle')}
           value={message}
           onChange={(e) => setMessage(e.currentTarget.value)}
+          onKeyDown={getHotkeyHandler([['mod+Enter', () => void send()]])}
         />
         <Group justify="space-between" mt="sm">
           <Text size="xs" c="dimmed">
