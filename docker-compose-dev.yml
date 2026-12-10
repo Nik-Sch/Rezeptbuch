@@ -41,11 +41,6 @@ services:
       - api
     env_file:
       - ui/.env
-    # the proxy sends beta.* hosts to `ui-beta`; in dev both are this image
-    networks:
-      default:
-        aliases:
-          - ui-beta
 
   rezeptbuch:
     build: ./proxy
