@@ -155,8 +155,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
               )}
             </Stack>
             <div ref={setNavbar} className="navbar-slot" />
-            <Group mt="auto" justify="space-between" wrap="nowrap">
-              <AppVersion />
+            <Stack mt="auto" gap={4} align="flex-start">
               {getUserInfo() && (
                 <Button
                   variant="subtle"
@@ -168,7 +167,8 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
                   {t('feedback')}
                 </Button>
               )}
-            </Group>
+              <AppVersion />
+            </Stack>
           </Stack>
         </AppShell.Navbar>
 
