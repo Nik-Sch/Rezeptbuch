@@ -33,7 +33,15 @@ REDIS_CLIENTS = (
     "security",
     "stats",
 )
-DB_MODULES = ("admin", "categories", "comments", "conn", "recipes", "users")
+DB_MODULES = (
+    "admin",
+    "categories",
+    "comments",
+    "conn",
+    "feedback",
+    "recipes",
+    "users",
+)
 
 # before any test swaps it, see login()
 FLASK_SESSION_INTERFACE = app.app.session_interface

@@ -53,21 +53,29 @@ def notifyNewRecipe(
     thread outside the request, so the db lookups are passed in."""
     logger.info(f"sending notifications, but not to {exclude=}")
     for key, value in subscriptions():
-        try:
-            if (
-                key.decode() == exclude
-                or groups.get(value.get("userName")) != authorGroup
-            ):
-                continue
-            # re-checked: stored before the endpoint allowlist existed
-            sub = PushSubscription.model_validate(value["sub"])
-            webpush(
-                subscription_info=sub.model_dump(),
-                data=json.dumps(recipe),
-                vapid_private_key=os.environ["PUSH_PRIVATE_KEY"],
-                vapid_claims={"sub": "mailto:mail@niklas-schelten.de"},
-            )
-            logger.info(f"sent to {key=}")
-        except Exception as e:
-            logger.info(f"removing {key=} because of {e=}")
-            clients.notifications.delete(key)
+        if key.decode() != exclude and groups.get(value.get("userName")) == authorGroup:
+            _send(key, value, recipe)
+
+
+def notifyAdmins(payload: dict[str, Any], adminNames: list[str]):
+    """Pushes to every session of the admins; like notifyNewRecipe, runs in a thread."""
+    for key, value in subscriptions():
+        if value.get("userName") in adminNames:
+            _send(key, value, payload)
+
+
+def _send(key: bytes, value: Any, payload: dict[str, Any]):
+    """Drops the subscription if the push fails."""
+    try:
+        # re-checked: stored before the endpoint allowlist existed
+        sub = PushSubscription.model_validate(value["sub"])
+        webpush(
+            subscription_info=sub.model_dump(),
+            data=json.dumps(payload),
+            vapid_private_key=os.environ["PUSH_PRIVATE_KEY"],
+            vapid_claims={"sub": "mailto:mail@niklas-schelten.de"},
+        )
+        logger.info(f"sent to {key=}")
+    except Exception as e:
+        logger.info(f"removing {key=} because of {e=}")
+        clients.notifications.delete(key)
