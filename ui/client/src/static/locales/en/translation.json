@@ -34,6 +34,7 @@
   "newRecipe": "Add a new recipe",
   "filterForCategories": "Filter for categories...",
   "clearSearch": "Clear search",
+  "filterLabel": "Filter",
   "sort": "Sort",
   "sortDirection": "Reverse order",
   "searchRecipe": "Search recipes...",

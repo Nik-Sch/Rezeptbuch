@@ -5,6 +5,7 @@ import {
   Affix,
   Button,
   Divider,
+  Input,
   Drawer,
   Indicator,
   Stack,
@@ -224,26 +225,30 @@ export default function RecipeList() {
 
   const sortAndFilter = (
     <>
-      <FilterSelect
-        className="filter-users"
-        placeholder={t('filterForUsers')}
-        nothingFound={t('noUsersFound')}
-        items={users}
-        label={(user) => user.user}
-        selected={filteredUsers}
-        counts={userCounts}
-        onChange={setFilteredUsers}
-      />
-      <FilterSelect
-        className="filter-categories"
-        placeholder={t('filterForCategories')}
-        nothingFound={t('noCategoryFound')}
-        items={categories}
-        label={(category) => category.name}
-        selected={filteredCategories}
-        counts={categoryCounts}
-        onChange={setFilteredCategories}
-      />
+      <Input.Wrapper label={t('filterLabel')} labelElement="div">
+        <Stack gap="sm">
+          <FilterSelect
+            className="filter-users"
+            placeholder={t('filterForUsers')}
+            nothingFound={t('noUsersFound')}
+            items={users}
+            label={(user) => user.user}
+            selected={filteredUsers}
+            counts={userCounts}
+            onChange={setFilteredUsers}
+          />
+          <FilterSelect
+            className="filter-categories"
+            placeholder={t('filterForCategories')}
+            nothingFound={t('noCategoryFound')}
+            items={categories}
+            label={(category) => category.name}
+            selected={filteredCategories}
+            counts={categoryCounts}
+            onChange={setFilteredCategories}
+          />
+        </Stack>
+      </Input.Wrapper>
       <Divider />
       <SortControl
         value={sortingOrder.sortValue}
@@ -297,6 +302,7 @@ export default function RecipeList() {
         <ShellNavbar>
           <Stack gap="sm">
             {search}
+            <Divider />
             {sortAndFilter}
             <Tooltip
               label={hasWriteAccess ? t('tooltipOffline') : t('tooltipNoWrite')}
