@@ -180,6 +180,20 @@ def deleteSharedList(listId: str) -> ResponseReturnValue:
     return "", 204
 
 
+@bp.get("/feedback")
+@auth.adminOnly
+def listFeedback() -> ResponseReturnValue:
+    return respond(db.feedback.all())
+
+
+@bp.delete("/feedback/<int:feedbackId>")
+@auth.adminOnly
+def deleteFeedback(feedbackId: int) -> ResponseReturnValue:
+    if not db.feedback.delete(feedbackId):
+        return message(404, "unknown feedback")
+    return "", 204
+
+
 @bp.get("/uniqueRecipes")
 @auth.adminOnly
 def listUniqueRecipes() -> ResponseReturnValue:

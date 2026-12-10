@@ -28,6 +28,13 @@ def groupsByName() -> dict[str, int]:
     return {row["user"]: row["groupId"] for row in rows}
 
 
+def adminNames() -> list[str]:
+    return [
+        row["user"]
+        for row in fetchall("SELECT `user` FROM `user` WHERE `isAdmin` = 1;")
+    ]
+
+
 def passwordHash(name: str) -> str | None:
     row = fetchone("SELECT `encrypted` FROM `user` WHERE `user` = %s;", [name])
     return None if row is None else row["encrypted"]
