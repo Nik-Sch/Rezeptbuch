@@ -7,7 +7,7 @@
   /* room for the corner handles */
   padding: 12px;
   border-radius: var(--mantine-radius-sm);
-  background: var(--mantine-color-dark-8);
+  background: var(--mantine-color-dark-9);
 
   @media (max-width: $mantine-breakpoint-sm) {
     --crop-height: 60dvh;

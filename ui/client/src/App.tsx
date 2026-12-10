@@ -8,7 +8,7 @@ import {
   createRoutesFromElements,
   RouterProvider,
 } from 'react-router-dom';
-import { Loader, Text, Title, useComputedColorScheme } from '@mantine/core';
+import { Loader, Text, Title, useComputedColorScheme, useMantineTheme } from '@mantine/core';
 import recipesHandler, {
   fetchUserInfo,
   getUserInfo,
@@ -52,11 +52,12 @@ function App() {
   const [t] = useTranslation();
 
   const darkTheme = useComputedColorScheme('light') === 'dark';
+  const { colors } = useMantineTheme();
   useEffect(() => {
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', darkTheme ? '#242424' : '#ffffff');
-  }, [darkTheme]);
+      ?.setAttribute('content', darkTheme ? colors.dark[7] : colors.gray[0]);
+  }, [darkTheme, colors]);
 
   const [authenticated, setAuthenticated] = useState(typeof getUserInfo() !== 'undefined');
   useEffect(() => {
