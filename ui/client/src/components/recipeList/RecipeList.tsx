@@ -20,7 +20,7 @@ import dayjs from 'dayjs';
 import { Link } from 'react-router-dom';
 import { useMobile, useSessionState, useOnline } from '../helpers/CustomHooks';
 import RecipeListItem from './RecipeListItem';
-import { ShellHeader, ShellNavbar } from '../layout/ShellSlots';
+import { ShellHeader, ShellNavbar, useMenuOpened } from '../layout/ShellSlots';
 import AskForNotifications from '../AskForNotifications';
 import { isNotificationAvailable, registerSW } from '../../serviceWorkerRegistration';
 import {
@@ -97,6 +97,7 @@ export default function RecipeList() {
   const [filterIsOpen, { open: openFilter, close: closeFilter }] = useDisclosure(false);
   const timeout = useRef<number | undefined>(undefined);
   const mobile = useMobile();
+  const menuOpened = useMenuOpened();
   const status = getUserInfo();
   const hasWriteAccess = status?.write ?? false;
 
@@ -367,7 +368,7 @@ export default function RecipeList() {
           ))}
         </div>
       </div>
-      {mobile && canAdd && !filterIsOpen && (
+      {mobile && canAdd && !filterIsOpen && !menuOpened && (
         <Affix position={{ bottom: 24, right: 24 }}>
           <ActionIcon
             component={Link}

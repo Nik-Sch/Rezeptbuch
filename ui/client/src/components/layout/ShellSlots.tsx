@@ -4,9 +4,19 @@ import { createPortal } from 'react-dom';
 export interface IShellSlots {
   header: HTMLElement | null;
   navbar: HTMLElement | null;
+  menuOpened: boolean;
 }
 
-export const ShellSlotsContext = createContext<IShellSlots>({ header: null, navbar: null });
+export const ShellSlotsContext = createContext<IShellSlots>({
+  header: null,
+  navbar: null,
+  menuOpened: false,
+});
+
+/** Whether the mobile navbar drawer is open. */
+export function useMenuOpened() {
+  return useContext(ShellSlotsContext).menuOpened;
+}
 
 /** Page content for the mobile header, between the burger and the logo. */
 export function ShellHeader({ children }: { children: ReactNode }) {

@@ -202,5 +202,16 @@
   "moreActions": "More actions",
   "gallery": "Gallery",
   "showThumbnails": "Show thumbnails",
-  "hideThumbnails": "Hide thumbnails"
+  "hideThumbnails": "Hide thumbnails",
+  "feedback": "Feedback",
+  "feedbackTitle": "Send feedback",
+  "feedbackHint": "What do you like, what's missing, what doesn't work? The message goes to the admins.",
+  "feedbackSend": "Send",
+  "feedbackSent": "Thanks for your feedback!",
+  "feedbackError": "The feedback could not be sent.",
+  "adminMessage": "Message",
+  "adminNoFeedback": "No feedback yet.",
+  "adminConfirmDeleteFeedback": "Delete this feedback?",
+  "adminFeedbackDeleted": "The feedback has been deleted.",
+  "adminSent": "Sent"
 }

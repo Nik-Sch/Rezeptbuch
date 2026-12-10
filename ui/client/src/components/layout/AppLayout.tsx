@@ -16,6 +16,7 @@ import { useDisclosure } from '@mantine/hooks';
 import {
   IconArrowBackUp,
   IconBook2,
+  IconMessage,
   IconShield,
   IconShoppingCart,
   TablerIcon,
@@ -30,6 +31,7 @@ import { ColorSchemeControl } from '../helpers/ColorSchemeControl';
 import { LanguageSelect } from '../helpers/LanguageSelect';
 import LogoutButton from '../helpers/LogoutButton';
 import { AppVersion } from '../helpers/AppVersion';
+import FeedbackModal from '../FeedbackModal';
 import { ShellSlotsContext } from './ShellSlots';
 import { classicUrl, isBetaHost } from './beta';
 import classes from './AppLayout.module.css';
@@ -55,6 +57,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
   const mobile = useMobile();
   const { pathname } = useLocation();
   const [opened, { toggle, close }] = useDisclosure();
+  const [feedbackOpened, feedback] = useDisclosure();
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const [navbar, setNavbar] = useState<HTMLDivElement | null>(null);
 
@@ -86,7 +89,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
   ];
 
   return (
-    <ShellSlotsContext.Provider value={{ header, navbar }}>
+    <ShellSlotsContext.Provider value={{ header, navbar, menuOpened: opened }}>
       <AppShell
         className={classes.root}
         header={{ height: 60, collapsed: !mobile }}
@@ -152,9 +155,20 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
               )}
             </Stack>
             <div ref={setNavbar} className="navbar-slot" />
-            <Box mt="auto">
+            <Group mt="auto" justify="space-between" wrap="nowrap">
               <AppVersion />
-            </Box>
+              {getUserInfo() && (
+                <Button
+                  variant="subtle"
+                  color="gray"
+                  size="compact-xs"
+                  leftSection={<IconMessage size={14} />}
+                  onClick={feedback.open}
+                >
+                  {t('feedback')}
+                </Button>
+              )}
+            </Group>
           </Stack>
         </AppShell.Navbar>
 
@@ -164,6 +178,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
           </Suspense>
         </AppShell.Main>
       </AppShell>
+      <FeedbackModal opened={feedbackOpened} onClose={feedback.close} />
     </ShellSlotsContext.Provider>
   );
 }

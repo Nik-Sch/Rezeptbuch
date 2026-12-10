@@ -754,3 +754,23 @@ export async function adminSend(
   });
   return result.ok;
 }
+
+export interface IAdminFeedback {
+  id: number;
+  user: string;
+  message: string;
+  path: string;
+  version: string;
+  createdAt: number;
+}
+
+export async function sendFeedback(message: string): Promise<boolean> {
+  const headers = getHeaders();
+  headers.append('Content-Type', 'application/json');
+  const result = await fetch('/api/feedback', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ message, path: window.location.pathname, version: __APP_VERSION__ }),
+  });
+  return result.ok;
+}
