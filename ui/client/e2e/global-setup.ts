@@ -47,6 +47,8 @@ async function globalSetup(_config: FullConfig): Promise<void> {
   // avoid a redirect-to-login flash before /api/status resolves.
   await page.evaluate((username) => {
     localStorage.setItem('userInfo', JSON.stringify({ username, write: true }));
+    // keeps the beta banner out of the snapshots (beta-banner.spec.ts covers it)
+    localStorage.setItem('betaBannerDismissed', 'true');
   }, TEST_USER);
   await context.storageState({ path: AUTH_FILE });
   await browser.close();
