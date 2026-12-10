@@ -200,5 +200,16 @@
   "moreActions": "Weitere Aktionen",
   "gallery": "Galerie",
   "showThumbnails": "Vorschaubilder zeigen",
-  "hideThumbnails": "Vorschaubilder ausblenden"
+  "hideThumbnails": "Vorschaubilder ausblenden",
+  "feedback": "Feedback",
+  "feedbackTitle": "Feedback senden",
+  "feedbackHint": "Was gefällt dir, was fehlt, was funktioniert nicht? Die Nachricht geht an die Admins.",
+  "feedbackSend": "Senden",
+  "feedbackSent": "Danke für dein Feedback!",
+  "feedbackError": "Das Feedback konnte nicht gesendet werden.",
+  "adminMessage": "Nachricht",
+  "adminNoFeedback": "Noch kein Feedback.",
+  "adminConfirmDeleteFeedback": "Dieses Feedback löschen?",
+  "adminFeedbackDeleted": "Das Feedback wurde gelöscht.",
+  "adminSent": "Gesendet"
 }

@@ -16,6 +16,7 @@ import { useDisclosure } from '@mantine/hooks';
 import {
   IconArrowBackUp,
   IconBook2,
+  IconMessage,
   IconShield,
   IconShoppingCart,
   TablerIcon,
@@ -30,6 +31,7 @@ import { ColorSchemeControl } from '../helpers/ColorSchemeControl';
 import { LanguageSelect } from '../helpers/LanguageSelect';
 import LogoutButton from '../helpers/LogoutButton';
 import { AppVersion } from '../helpers/AppVersion';
+import FeedbackModal from '../FeedbackModal';
 import { ShellSlotsContext } from './ShellSlots';
 import { classicUrl, isBetaHost } from './beta';
 import classes from './AppLayout.module.css';
@@ -55,6 +57,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
   const mobile = useMobile();
   const { pathname } = useLocation();
   const [opened, { toggle, close }] = useDisclosure();
+  const [feedbackOpened, feedback] = useDisclosure();
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const [navbar, setNavbar] = useState<HTMLDivElement | null>(null);
 
@@ -150,6 +153,15 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
                   className={classes.navLink}
                 />
               )}
+              {getUserInfo() && (
+                <NavLink
+                  component="button"
+                  label={t('feedback')}
+                  leftSection={<IconMessage size={20} />}
+                  onClick={feedback.open}
+                  className={classes.navLink}
+                />
+              )}
             </Stack>
             <div ref={setNavbar} className="navbar-slot" />
             <Box mt="auto">
@@ -164,6 +176,7 @@ export default function AppLayout({ fallback }: { fallback: ReactNode }) {
           </Suspense>
         </AppShell.Main>
       </AppShell>
+      <FeedbackModal opened={feedbackOpened} onClose={feedback.close} />
     </ShellSlotsContext.Provider>
   );
 }
