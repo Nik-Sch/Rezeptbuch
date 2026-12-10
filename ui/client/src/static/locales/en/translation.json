@@ -185,5 +185,9 @@
   "adminGroupHasUsers": "The group still has users.",
   "adminListName": "Name",
   "adminExtendLink": "Extend to 30 days",
-  "adminLinkExtended": "The link has been extended."
+  "adminLinkExtended": "The link has been extended.",
+  "betaBannerTitle": "The recipe book is getting a new design",
+  "betaBannerText": "Try the new interface on the beta – your recipes and shopping lists are the same there. You'll just need to log in once again. You can send feedback there via \"Feedback\" in the menu.",
+  "betaBannerButton": "Open the beta",
+  "dismiss": "Dismiss"
 }
