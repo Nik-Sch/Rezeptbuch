@@ -94,6 +94,15 @@ class AdminUser(Model):
     categoryCount: int
 
 
+class Feedback(Model):
+    id: int
+    user: str
+    message: str
+    path: str
+    version: str
+    createdAt: UnixTime
+
+
 class UniqueRecipeLink(Model):
     id: str
     title: str | None

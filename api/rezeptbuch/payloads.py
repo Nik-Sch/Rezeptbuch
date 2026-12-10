@@ -21,6 +21,7 @@ from pydantic import (
 )
 
 from rezeptbuch.config import (
+    MAX_FEEDBACK_LENGTH,
     MAX_RECIPE_IMAGES,
     MAX_SHOPPING_LIST_ITEM_BYTES,
     MAX_SHOPPING_LIST_ITEMS,
@@ -262,4 +263,27 @@ class GroupIn(BaseModel):
     def _nonEmpty(cls, value: str) -> str:
         if not value:
             raise userMessage("expected a name")
+        return value
+
+
+class FeedbackIn(BaseModel):
+    message: Annotated[
+        StrictStr, BeforeValidator(lambda v: v.strip() if isinstance(v, str) else v)
+    ]
+    path: Annotated[StrictStr, Field(max_length=255)] = Field(
+        default="", description="The page the feedback was sent from."
+    )
+    version: Annotated[StrictStr, Field(max_length=64)] = Field(
+        default="", description="The client's app version."
+    )
+
+    @field_validator("message")
+    @classmethod
+    def _message(cls, value: str) -> str:
+        if not value:
+            raise userMessage("expected a message")
+        if len(value) > MAX_FEEDBACK_LENGTH:
+            raise userMessage(
+                f"The message is too long ({MAX_FEEDBACK_LENGTH} chars maximum)."
+            )
         return value
