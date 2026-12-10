@@ -38,6 +38,8 @@ The api restores its **DB schema from a private backup repo** (`$BACKUP_REPO`) o
     mcr.microsoft.com/playwright:v1.64.1-jammy npx playwright test [--update-snapshots]
   ```
   Files are written as root → `sudo chown -R "$(id -u):$(id -g)" e2e` after.
+  Plain `--update-snapshots` rewrites only failing shots, and the default per-pixel threshold passes
+  palette shifts (e.g. gray tones) → use `--update-snapshots=all` after colour changes.
 - `global-setup.ts` registers a test user + seeds recipes/shopping-list **via the API** (idempotent); auth state saved to `e2e/.auth/`.
 - **Determinism rules learned the hard way:**
   - Screenshots use a **fixed viewport, not `fullPage`** — `fullPage` height varied by 1px across backends and Playwright hard-fails on any size mismatch.
@@ -51,7 +53,7 @@ On green pushes to `main`, `images` pushes `ghcr.io/nik-sch/rezeptbuch-{api,ui,p
 
 ## Conventions
 - Branch + PR for changes; **don't merge** — the maintainer approves/merges. Large migrations use a protected integration branch `integration/<name>` (stacked PRs into it, rebase/merge allowed; one final PR into `main`, which is squash-only).
-- UI: Mantine 9 with the stock theme (`src/theme.ts`; branding comes later), CSS modules + `postcss-preset-mantine` (breakpoint variables like `$mantine-breakpoint-md` via `postcss-simple-vars`), `@tabler/icons-react`. Pages fill the shell's header/navbar through `ShellHeader`/`ShellNavbar` (`components/layout`). Confirms are `@mantine/modals` `openConfirmModal`, toasts go through `util/notify`. Lists of lines (ingredients, shopping items) use `helpers/LineListEditor`.
+- UI: Mantine 9 with Blueprint's colours (`src/theme.ts`: BP slate `gray`/`dark` scales and intent colours, light body #f6f7f9, filled `orange` = BP warning; shapes stay Mantine's), CSS modules + `postcss-preset-mantine` (breakpoint variables like `$mantine-breakpoint-md` via `postcss-simple-vars`), `@tabler/icons-react`. Pages fill the shell's header/navbar through `ShellHeader`/`ShellNavbar` (`components/layout`). Confirms are `@mantine/modals` `openConfirmModal`, toasts go through `util/notify`. Lists of lines (ingredients, shopping items) use `helpers/LineListEditor`.
 - Dependency upgrades done in waves. One upgrade remains deliberately deferred: **eslint stays 9** (eslint-plugin-react has no eslint-10-compatible release — eslint 10 crashes it via removed `context.getFilename()`). `@typescript-eslint/no-deprecated` is now `error`.
 - `react-router` is a direct client dep only to keep it deduped: `react-router-prompt` peers on `react-router >=7`, so without it npm nests react-router 8 and the app crashes with `useBlocker must be used within a data router`. TS 7 is blocked too (typescript-eslint peers `typescript <6.1`).
 - TS 6: `moduleResolution: "node"` is deprecated → client uses `bundler`, server uses `nodenext` (relative imports need `.js`, and `outDir` requires explicit `rootDir`).

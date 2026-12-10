@@ -11,7 +11,7 @@ import '@fontsource/montserrat-alternates/latin-700.css';
 import { MantineProvider } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
-import { theme } from './theme';
+import { cssVariablesResolver, theme } from './theme';
 import { darkThemeColorSchemeManager } from './util/colorScheme';
 import App from './App';
 import logo from './static/logo-no-text.svg';
@@ -38,6 +38,7 @@ const node = (
   <React.StrictMode>
     <MantineProvider
       theme={theme}
+      cssVariablesResolver={cssVariablesResolver}
       colorSchemeManager={darkThemeColorSchemeManager()}
       defaultColorScheme="auto"
     >
