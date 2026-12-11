@@ -218,7 +218,7 @@ class PushSubscription(BaseModel):
 
 
 class Visit(BaseModel):
-    """One app open, counted per os|layout|mode; other values count as "other"."""
+    """One app open, counted per os|layout|mode|channel; other values count as "other"."""
 
     os: Literal["ios", "android", "windows", "macos", "linux", "other"] = "other"
     layout: Literal["mobile", "desktop", "other"] = "other"
