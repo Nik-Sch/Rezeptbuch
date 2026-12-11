@@ -56,6 +56,7 @@ const STATS_COLUMNS: { index: number; value: string; label: string }[] = [
   { index: 1, value: 'desktop', label: 'Desktop' },
   { index: 2, value: 'pwa', label: 'PWA' },
   { index: 2, value: 'browser', label: 'Browser' },
+  { index: 3, value: 'beta', label: 'Beta' },
 ];
 
 function formatTime(seconds: number | null): string {
