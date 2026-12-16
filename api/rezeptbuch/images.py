@@ -46,6 +46,12 @@ def store(user: CurrentUser, image: Image.Image, name: str | None = None) -> str
     return name
 
 
+def uploadedBy(user: CurrentUser, name: str) -> bool:
+    return clients.security.hget(
+        IMAGE_UPLOADERS_HASH, name
+    ) == user.user and os.path.isfile(IMAGE_FOLDER + name)
+
+
 def isUnused(user: CurrentUser, name: str) -> bool:
     """No recipe references the image, and no one else uploaded it recently."""
     # names are content hashes, so several recipes and uploads may share one file

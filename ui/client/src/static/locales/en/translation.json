@@ -2,6 +2,7 @@
   "labelDarkTheme": "Dark Mode",
   "recipeNotModified": "The recipe has not been modified.",
   "recipeSaved": "The recipe has been saved.",
+  "galleryConflict": "The gallery changed while you were editing. Your changes were not saved. Check the image count or reload the recipe.",
   "recipeSaveError": "There was an error while saving the recipe.",
   "cancelEdit": "Cancel Editing",
   "confirmCancelTitle": "Confirm cancelation",

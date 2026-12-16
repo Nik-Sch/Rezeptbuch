@@ -6,8 +6,9 @@ from flask import Blueprint, request
 from flask.typing import ResponseReturnValue
 
 from rezeptbuch import auth, db, images, validation
+from rezeptbuch.config import MAX_RECIPE_IMAGES
 from rezeptbuch.errors import message
-from rezeptbuch.payloads import RecipeIn
+from rezeptbuch.payloads import RecipeImagesIn, RecipeIn
 from rezeptbuch.responses import checksummed, respond
 from rezeptbuch.routes import push
 
@@ -53,16 +54,46 @@ def getRecipe(recipeId: int) -> ResponseReturnValue:
     return respond(recipe)
 
 
+@bp.post("/recipes/<int:recipeId>/images")
+@auth.writeAccess
+def appendImages(recipeId: int) -> ResponseReturnValue:
+    user = auth.user()
+    data = validation.body(RecipeImagesIn)
+    recipe = db.recipes.lockForGroup(user.groupId, recipeId)
+    if recipe is None:
+        return message(404, "Not found")
+    additions = [name for name in data.images if name not in recipe.images]
+    if len(recipe.images) + len(additions) > MAX_RECIPE_IMAGES:
+        return message(409, "Too many images")
+    if not all(images.uploadedBy(user, name) for name in additions):
+        return message(400, "Invalid upload")
+    if additions:
+        merged = recipe.images + additions
+        db.recipes.setImages(recipeId, merged)
+        recipe = recipe.model_copy(update={"images": merged})
+    return respond(recipe)
+
+
 @bp.put("/recipes/<int:recipeId>")
 @auth.writeAccess
 def updateRecipe(recipeId: int) -> ResponseReturnValue:
     user = auth.user()
     data = validation.body(RecipeIn)
-    previous = db.recipes.imagesOf(user, recipeId) or []
-    if not db.recipes.update(user, recipeId, data, data.images):
+    previous = db.recipes.imagesOf(user, recipeId)
+    if previous is None:
         return message(404, "No recipe updated")
-    if data.images is not None:
-        images.deleteUnused(user, set(previous) - set(data.images))
+    updated = data.images
+    original = data.originalImages
+    if updated is not None and original is not None:
+        if previous[: len(original)] != original:
+            return message(409, "Recipe images changed")
+        updated = list(dict.fromkeys(updated + previous[len(original) :]))
+        if len(updated) > MAX_RECIPE_IMAGES:
+            return message(409, "Too many images")
+    if not db.recipes.update(user, recipeId, data, updated):
+        return message(404, "No recipe updated")
+    if updated is not None:
+        images.deleteUnused(user, set(previous) - set(updated))
     return ""
 
 

@@ -64,6 +64,7 @@ export default function Recipe(props: IDarkThemeProps) {
   // Mirrors `state.editing` into a ref so the (stale-closure) SSE handler can read
   // the current value without re-subscribing on every edit toggle.
   const editingRef = useRef(state.editing);
+  const originalImages = useRef<string[]>([]);
   const [recipe, setRecipe] = useState<IRecipeWithIngredientId>(emptyRecipe);
   // uploaded while editing but not saved yet; the api refuses to delete images still in use
   const unsavedUploads = useRef(new Set<string>());
@@ -214,12 +215,23 @@ export default function Recipe(props: IDarkThemeProps) {
       return;
     }
 
-    if ((await recipesHandler.updateRecipe(newRecipe)) === true) {
+    const result = await recipesHandler
+      .updateRecipe(newRecipe, originalImages.current)
+      .catch(() => 0);
+    if (result === 200) {
+      const saved = recipesHandler.getRecipeOnce(recipe.id);
+      if (saved) {
+        setRecipe((draft) => ({ ...draft, images: saved.images }));
+      }
       deleteUnsavedUploads(recipe.images);
       AppToasterTop.show({ message: t('recipeSaved'), intent: 'success' });
       setState((state) => ({ ...state, editing: false, dirty: false }));
     } else {
-      AppToasterTop.show({ message: t('recipeSaveError'), intent: 'warning' });
+      setState((state) => ({ ...state, dirty: true }));
+      AppToasterTop.show({
+        message: t(result === 409 ? 'galleryConflict' : 'recipeSaveError'),
+        intent: 'warning',
+      });
     }
   };
 
@@ -282,7 +294,10 @@ export default function Recipe(props: IDarkThemeProps) {
     }
   };
 
-  const handleSetEditable = () => setState((state) => ({ ...state, editing: true }));
+  const handleSetEditable = () => {
+    originalImages.current = recipe.images;
+    setState((state) => ({ ...state, editing: true }));
+  };
   const handleSetTitle = (v: string) => {
     setRecipe((recipe) => ({ ...recipe, title: v }));
     setState((state) => ({ ...state, dirty: true }));

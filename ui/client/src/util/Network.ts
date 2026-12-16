@@ -379,17 +379,17 @@ class Recipes {
     return ((await result.json()) as { id: number }).id;
   }
 
-  public async updateRecipe(recipe: IRecipe): Promise<boolean> {
+  public async updateRecipe(recipe: IRecipe, originalImages: string[]): Promise<number> {
     const headers = getHeaders();
     headers.append('Content-Type', 'application/json');
-    const body = { ...mapRecipeToAPI(recipe), date: undefined, id: undefined };
+    const body = { ...mapRecipeToAPI(recipe), originalImages, date: undefined, id: undefined };
     const result = await fetch(`/api/recipes/${recipe.id}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify(body),
     });
     await this.fetchData();
-    return result.status === 200;
+    return result.status;
   }
 
   public async deleteRecipe(recipe: IRecipe | IRecipeWithIngredientId): Promise<boolean> {

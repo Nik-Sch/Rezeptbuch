@@ -482,3 +482,84 @@ def test_list_refs_are_stored_in_a_fixed_order(client, login, redisMock):
 def test_recipe_json_keeps_legacy_main_image():
     assert _recipeRow([IMAGE, "b.jpg"]).model_dump()["image"] == IMAGE
     assert _recipeRow([]).model_dump()["image"] == ""
+
+
+@pytest.mark.parametrize("existing", [[], ["main.jpg"]])
+def test_append_images(client, login, db, redisMock, image_file, existing):
+    login("alice")
+    db.recipes.lockForGroup.return_value = _recipeRow(existing).model_copy(
+        update={"userId": 2}
+    )
+    redisMock.security.hget.return_value = "alice"
+    response = client.post(
+        "/recipes/1/images", json={"images": [*existing, IMAGE, IMAGE]}
+    )
+    assert response.status_code == 200
+    assert response.json["images"] == [*existing, IMAGE]
+    assert response.json["image"] == (existing or [IMAGE])[0]
+    db.recipes.lockForGroup.assert_called_once_with(1, 1)
+    db.recipes.setImages.assert_called_once_with(1, [*existing, IMAGE])
+
+
+def test_append_requires_group_write_access(client, login, db):
+    data = {"images": [IMAGE]}
+    login(None)
+    assert client.post("/recipes/7/images", json=data).status_code == 401
+    login("alice", readOnly=True)
+    assert client.post("/recipes/7/images", json=data).status_code == 403
+    db.recipes.lockForGroup.assert_not_called()
+    login("alice")
+    db.recipes.lockForGroup.return_value = None
+    assert client.post("/recipes/7/images", json=data).status_code == 404
+    db.recipes.lockForGroup.assert_called_once_with(1, 7)
+    db.recipes.setImages.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "names, uploader",
+    [
+        ([], "alice"),
+        (["../x.jpg"], "alice"),
+        (["missing.jpg"], "alice"),
+        ([IMAGE], "bob"),
+        ([IMAGE], None),
+    ],
+)
+def test_reject_invalid_contributions(
+    client, login, db, redisMock, image_file, names, uploader
+):
+    login("alice")
+    db.recipes.lockForGroup.return_value = _recipeRow([])
+    redisMock.security.hget.return_value = uploader
+    assert client.post("/recipes/1/images", json={"images": names}).status_code == 400
+    db.recipes.setImages.assert_not_called()
+
+
+def test_full_gallery_allows_only_retries(client, login, db):
+    login("alice")
+    db.recipes.lockForGroup.return_value = _recipeRow([f"{i}.jpg" for i in range(10)])
+    assert (
+        client.post("/recipes/1/images", json={"images": ["0.jpg"]}).status_code == 200
+    )
+    assert client.post("/recipes/1/images", json={"images": [IMAGE]}).status_code == 409
+    db.recipes.setImages.assert_not_called()
+
+
+def test_owner_preserves_contributions(client, login, db):
+    login("alice")
+    db.recipes.imagesOf.return_value = ["main.jpg", IMAGE]
+    data = _recipe(images=["new.jpg", "main.jpg"], originalImages=["main.jpg"])
+    assert client.put("/recipes/1", json=data).status_code == 200
+    assert db.recipes.update.call_args.args[-1] == ["new.jpg", "main.jpg", IMAGE]
+    db.recipes.imageReferences.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "original, edited", [(["old.jpg"], []), ([], [f"{i}.jpg" for i in range(10)])]
+)
+def test_owner_gallery_conflict(client, login, db, original, edited):
+    login("alice")
+    db.recipes.imagesOf.return_value = [IMAGE]
+    data = _recipe(images=edited, originalImages=original)
+    assert client.put("/recipes/1", json=data).status_code == 409
+    db.recipes.update.assert_not_called()
