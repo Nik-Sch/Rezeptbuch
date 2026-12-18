@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ActionIcon, Button, Group, Modal, Text, Title, Tooltip } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { IconDeviceFloppy, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
+import { IconDeviceFloppy, IconPencil, IconPhotoPlus, IconTrash, IconX } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import ReactRouterPrompt from 'react-router-prompt';
 import { v4 } from 'uuid';
@@ -18,6 +18,8 @@ import { isHeading } from '../helpers/LineListEditor';
 import { ShellHeader } from '../layout/ShellSlots';
 import { addShoppingItems } from '../ShoppingList';
 import CommentSection from './CommentSection';
+import { ContributionDialog } from './ContributionDialog';
+import { MAX_RECIPE_IMAGES } from './useImageUpload';
 import RecipeBody from './RecipeBody';
 import ShareButton from './ShareButton';
 
@@ -42,6 +44,7 @@ function Action(props: {
   const disabled = typeof props.disabledReason !== 'undefined';
   const common = {
     'aria-label': props.label,
+    'aria-disabled': disabled || undefined,
     'data-disabled': disabled || undefined,
     onClick: disabled ? undefined : props.onClick,
   };
@@ -98,6 +101,7 @@ export default function Recipe() {
   const [recipe, setRecipe] = useState<IRecipeWithIngredientId>(emptyRecipe);
   // uploaded while editing but not saved yet; the api refuses to delete images still in use
   const unsavedUploads = useRef(new Set<string>());
+  const [contributingTo, setContributingTo] = useState<number>();
   const [error, setError] = useState(false);
   const status = getUserInfo();
   const hasWriteAccess =
@@ -255,6 +259,7 @@ export default function Recipe() {
     );
   }
 
+  const canContribute = state.loaded && !isNew && status?.write && !hasWriteAccess;
   const writeReason = !online
     ? t('tooltipOffline')
     : hasWriteAccess
@@ -282,6 +287,21 @@ export default function Recipe() {
     ) : (
       <ActionGroup compact={compact}>
         <ShareButton recipe={recipe} compact={compact} />
+        {canContribute && (
+          <Action
+            compact={compact}
+            label={t('contributeImages')}
+            icon={<IconPhotoPlus size={compact ? 22 : 16} />}
+            disabledReason={
+              !online
+                ? t('tooltipOffline')
+                : recipe.images.length >= MAX_RECIPE_IMAGES
+                  ? t('tooManyImages', { max: MAX_RECIPE_IMAGES })
+                  : undefined
+            }
+            onClick={() => setContributingTo(recipe.id)}
+          />
+        )}
         <Action
           compact={compact}
           label={t('editRecipe')}
@@ -303,6 +323,14 @@ export default function Recipe() {
 
   return (
     <>
+      {canContribute && contributingTo === recipe.id && (
+        <ContributionDialog
+          recipeId={recipe.id}
+          saved={recipe.images}
+          online={online}
+          onClose={() => setContributingTo(undefined)}
+        />
+      )}
       <ReactRouterPrompt when={state.dirty}>
         {({ isActive, onConfirm, onCancel }) => (
           <Modal opened={isActive} onClose={onCancel} title={t('confirmCancelTitle')}>
