@@ -15,6 +15,7 @@ SPEC = Path(__file__).parent / "api_spec.yml"
 REQUESTS: list[type[BaseModel]] = [
     payloads.UserRegister,
     payloads.RecipeIn,
+    payloads.RecipeImagesIn,
     payloads.CommentIn,
     payloads.CommentUpdate,
     payloads.CategoryIn,

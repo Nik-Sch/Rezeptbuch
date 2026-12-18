@@ -84,3 +84,17 @@ def imageReferences(user: CurrentUser, image: str) -> tuple[int, int]:
     )
     assert row is not None
     return int(row["own"]), int(row["other"])
+
+
+def lockForGroup(groupId: int, recipeId: int) -> Recipe | None:
+    row = fetchone(
+        "SELECT r.* FROM recipe r JOIN `user` u ON u.id = r.userId "
+        "WHERE r.id = %s AND u.groupId = %s FOR UPDATE",
+        [recipeId, groupId],
+    )
+    return None if row is None else Recipe.model_validate(row)
+
+
+def setImages(recipeId: int, images: list[str]) -> None:
+    """Caller holds the recipe lock and has checked group access."""
+    write("UPDATE recipe SET images = %s WHERE id = %s", [json.dumps(images), recipeId])

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from flask import Blueprint
+from flask import Blueprint, request
 from flask.typing import ResponseReturnValue
 
 from rezeptbuch import auth, clients, validation
@@ -16,8 +16,10 @@ def addVisit() -> ResponseReturnValue:
         return auth.unauthorized()
     # sendBeacon posts text/plain
     visit = validation.body(Visit, force=True)
+    # the proxy serves the beta UI on beta.* hosts
+    channel = "beta" if request.host.startswith("beta.") else "main"
     month = datetime.now(UTC).strftime("%Y-%m")
     clients.stats.hincrby(
-        f"stats:{month}", f"{visit.os}|{visit.layout}|{visit.mode}", 1
+        f"stats:{month}", f"{visit.os}|{visit.layout}|{visit.mode}|{channel}", 1
     )
     return "", 204
