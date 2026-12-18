@@ -79,21 +79,11 @@ def appendImages(recipeId: int) -> ResponseReturnValue:
 def updateRecipe(recipeId: int) -> ResponseReturnValue:
     user = auth.user()
     data = validation.body(RecipeIn)
-    previous = db.recipes.imagesOf(user, recipeId)
-    if previous is None:
+    previous = db.recipes.imagesOf(user, recipeId) or []
+    if not db.recipes.update(user, recipeId, data, data.images):
         return message(404, "No recipe updated")
-    updated = data.images
-    original = data.originalImages
-    if updated is not None and original is not None:
-        if previous[: len(original)] != original:
-            return message(409, "Recipe images changed")
-        updated = list(dict.fromkeys(updated + previous[len(original) :]))
-        if len(updated) > MAX_RECIPE_IMAGES:
-            return message(409, "Too many images")
-    if not db.recipes.update(user, recipeId, data, updated):
-        return message(404, "No recipe updated")
-    if updated is not None:
-        images.deleteUnused(user, set(previous) - set(updated))
+    if data.images is not None:
+        images.deleteUnused(user, set(previous) - set(data.images))
     return ""
 
 

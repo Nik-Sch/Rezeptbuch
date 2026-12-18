@@ -543,23 +543,3 @@ def test_full_gallery_allows_only_retries(client, login, db):
     )
     assert client.post("/recipes/1/images", json={"images": [IMAGE]}).status_code == 409
     db.recipes.setImages.assert_not_called()
-
-
-def test_owner_preserves_contributions(client, login, db):
-    login("alice")
-    db.recipes.imagesOf.return_value = ["main.jpg", IMAGE]
-    data = _recipe(images=["new.jpg", "main.jpg"], originalImages=["main.jpg"])
-    assert client.put("/recipes/1", json=data).status_code == 200
-    assert db.recipes.update.call_args.args[-1] == ["new.jpg", "main.jpg", IMAGE]
-    db.recipes.imageReferences.assert_not_called()
-
-
-@pytest.mark.parametrize(
-    "original, edited", [(["old.jpg"], []), ([], [f"{i}.jpg" for i in range(10)])]
-)
-def test_owner_gallery_conflict(client, login, db, original, edited):
-    login("alice")
-    db.recipes.imagesOf.return_value = [IMAGE]
-    data = _recipe(images=edited, originalImages=original)
-    assert client.put("/recipes/1", json=data).status_code == 409
-    db.recipes.update.assert_not_called()

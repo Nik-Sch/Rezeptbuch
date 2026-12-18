@@ -61,7 +61,7 @@ def update(
 def imagesOf(user: CurrentUser, recipeId: int) -> list[str] | None:
     """Images of the user's own recipe, None if it isn't theirs."""
     row = fetchone(
-        "SELECT `images` FROM `recipe` WHERE `id` = %s AND `userId` = %s FOR UPDATE;",
+        "SELECT `images` FROM `recipe` WHERE `id` = %s AND `userId` = %s;",
         [recipeId, user.id],
     )
     return None if row is None else json.loads(row["images"])

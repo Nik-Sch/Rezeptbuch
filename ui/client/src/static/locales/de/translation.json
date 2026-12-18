@@ -13,7 +13,6 @@
   "phIngredients": "Zutaten hinzufügen...",
   "phTitle": "Titel bearbeiten...",
   "recipeNotModified": "Das Rezept wurde nicht geändert.",
-  "galleryConflict": "Die Bilder haben sich während der Bearbeitung geändert. Deine Änderungen wurden nicht gespeichert. Prüfe die Anzahl der Bilder oder lade das Rezept neu.",
   "recipeSaveError": "Beim Speichern des Rezepts ist ein Fehler aufgetreten.",
   "recipeSaved": "Das Rezept wurde gespeichert.",
   "saveRecipe": "Rezept speichern",

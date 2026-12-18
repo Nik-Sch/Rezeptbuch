@@ -103,11 +103,6 @@ class RecipeIn(BaseModel):
         "from before multiple images) keeps the stored ones.",
     )
 
-    originalImages: ImageNames | None = Field(
-        default=None,
-        description="Gallery when editing began. Used to preserve concurrent additions on update.",
-    )
-
 
 Fraction = Annotated[StrictFloat, Field(ge=0, le=1)]
 
