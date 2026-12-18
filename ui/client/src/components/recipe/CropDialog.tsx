@@ -70,13 +70,15 @@ export function CropDialog(props: ICropDialogProps) {
 
   const apply = async () => {
     setSaving(true);
-    const name = await recipesHandler.cropImage(props.image, {
-      x: crop.x / 100,
-      y: crop.y / 100,
-      width: Math.min(crop.width, 100 - crop.x) / 100,
-      height: Math.min(crop.height, 100 - crop.y) / 100,
-      rotation: (quarterTurns * 90) as ICropArea['rotation'],
-    });
+    const name = await recipesHandler
+      .cropImage(props.image, {
+        x: crop.x / 100,
+        y: crop.y / 100,
+        width: Math.min(crop.width, 100 - crop.x) / 100,
+        height: Math.min(crop.height, 100 - crop.y) / 100,
+        rotation: (quarterTurns * 90) as ICropArea['rotation'],
+      })
+      .catch(() => undefined);
     setSaving(false);
     if (name) {
       props.onCropped(name);
@@ -88,7 +90,7 @@ export function CropDialog(props: ICropDialogProps) {
   return (
     <Modal
       opened
-      onClose={props.onClose}
+      onClose={() => !saving && props.onClose()}
       title={t('cropImage')}
       size="xl"
       fullScreen={phone}
@@ -131,7 +133,7 @@ export function CropDialog(props: ICropDialogProps) {
         </ActionIcon>
       </Group>
       <Group justify="flex-end" gap="xs" mt="md">
-        <Button variant="default" onClick={props.onClose}>
+        <Button variant="default" disabled={saving} onClick={props.onClose}>
           {t('cancel')}
         </Button>
         <Button
