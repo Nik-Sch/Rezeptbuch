@@ -164,6 +164,39 @@ paths:
         '404':
           $ref: '#/components/responses/error'
 
+  /recipes/{recipeId}/images:
+    post:
+      summary: Append recent uploads to a recipe in the current group
+      parameters:
+        - in: path
+          name: recipeId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeImagesIn'
+      responses:
+        '200':
+          description: Updated recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '400':
+          $ref: '#/components/responses/error'
+        '401':
+          $ref: '#/components/responses/error'
+        '403':
+          $ref: '#/components/responses/error'
+        '404':
+          $ref: '#/components/responses/error'
+        '409':
+          description: Gallery capacity exceeded
+
   /comments:
     get:
       summary: Get all comments
@@ -1216,6 +1249,16 @@ components:
       - date
       - userId
       - image
+      type: object
+    RecipeImagesIn:
+      properties:
+        images:
+          items:
+            type: string
+          minItems: 1
+          type: array
+      required:
+      - images
       type: object
     RecipeIn:
       properties:

@@ -6,6 +6,7 @@ from typing import Annotated, Literal, cast, get_args
 from urllib.parse import urlsplit
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -75,29 +76,32 @@ class UserRegister(BaseModel):
     _checkPassword = field_validator("password")(_password)
 
 
+def _imageNames(value: list[str]) -> list[str]:
+    unique = list(dict.fromkeys(value))
+    if len(unique) > MAX_RECIPE_IMAGES:
+        raise userMessage("Too many images")
+    if not all(map(isValidImageName, unique)):
+        raise userMessage("Invalid images")
+    return unique
+
+
+ImageNames = Annotated[list[StrictStr], AfterValidator(_imageNames)]
+
+
+class RecipeImagesIn(BaseModel):
+    images: ImageNames = Field(min_length=1)
+
+
 class RecipeIn(BaseModel):
     title: StrictStr
     categoryId: StrictInt
     ingredients: StrictStr
     description: StrictStr
-    images: list[StrictStr] | None = Field(
+    images: ImageNames | None = Field(
         default=None,
         description="Image names, the first is the main one. Absent on update (clients "
         "from before multiple images) keeps the stored ones.",
     )
-
-    @field_validator("images")
-    @classmethod
-    def _images(cls, value: list[str] | None) -> list[str] | None:
-        """Deduplicated (first = main), valid names only."""
-        if value is None:
-            return None
-        unique = list(dict.fromkeys(value))
-        if len(unique) > MAX_RECIPE_IMAGES:
-            raise userMessage("Too many images")
-        if not all(map(isValidImageName, unique)):
-            raise userMessage("Invalid images")
-        return unique
 
 
 Fraction = Annotated[StrictFloat, Field(ge=0, le=1)]
