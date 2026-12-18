@@ -164,6 +164,39 @@ paths:
         '404':
           $ref: '#/components/responses/error'
 
+  /recipes/{recipeId}/images:
+    post:
+      summary: Append recent uploads to a recipe in the current group
+      parameters:
+        - in: path
+          name: recipeId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeImagesIn'
+      responses:
+        '200':
+          description: Updated recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '400':
+          $ref: '#/components/responses/error'
+        '401':
+          $ref: '#/components/responses/error'
+        '403':
+          $ref: '#/components/responses/error'
+        '404':
+          $ref: '#/components/responses/error'
+        '409':
+          description: Gallery capacity exceeded
+
   /comments:
     get:
       summary: Get all comments
@@ -482,8 +515,9 @@ paths:
     post:
       summary: Count one app open in the anonymous platform statistics
       description: >
-        Only increments a monthly counter for the os|layout|mode combination; nothing
-        per visitor is stored. Unknown values are counted as "other".
+        Only increments a monthly counter for the os|layout|mode|channel combination;
+        nothing per visitor is stored. Unknown values are counted as "other". The
+        channel is "beta" when requested on a beta.* host, else "main".
       requestBody:
         content:
           application/json:
@@ -520,8 +554,8 @@ paths:
       responses:
         '200':
           description: >
-            Per month (YYYY-MM) visit counts per os|layout|mode combination, distinct
-            active users and created recipes.
+            Per month (YYYY-MM) visit counts per os|layout|mode|channel combination
+            (older entries lack the channel), distinct active users and created recipes.
           content:
             application/json:
               schema:
@@ -544,7 +578,7 @@ paths:
               example:
                 visits:
                   2026-12:
-                    ios|mobile|pwa: 37
+                    ios|mobile|pwa|main: 37
                 activeUsers:
                   2026-12: 5
                 recipes:
@@ -1216,6 +1250,16 @@ components:
       - userId
       - image
       type: object
+    RecipeImagesIn:
+      properties:
+        images:
+          items:
+            type: string
+          minItems: 1
+          type: array
+      required:
+      - images
+      type: object
     RecipeIn:
       properties:
         title:
@@ -1301,7 +1345,7 @@ components:
       - password
       type: object
     Visit:
-      description: One app open, counted per os|layout|mode; other values count as "other".
+      description: One app open, counted per os|layout|mode|channel; other values count as "other".
       properties:
         os:
           default: other

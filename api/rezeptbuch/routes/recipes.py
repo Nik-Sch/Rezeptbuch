@@ -6,8 +6,9 @@ from flask import Blueprint, request
 from flask.typing import ResponseReturnValue
 
 from rezeptbuch import auth, db, images, validation
+from rezeptbuch.config import MAX_RECIPE_IMAGES
 from rezeptbuch.errors import message
-from rezeptbuch.payloads import RecipeIn
+from rezeptbuch.payloads import RecipeImagesIn, RecipeIn
 from rezeptbuch.responses import checksummed, respond
 from rezeptbuch.routes import push
 
@@ -50,6 +51,26 @@ def getRecipe(recipeId: int) -> ResponseReturnValue:
     recipe = db.recipes.get(recipeId)
     if recipe is None:
         return message(404, "Not found")
+    return respond(recipe)
+
+
+@bp.post("/recipes/<int:recipeId>/images")
+@auth.writeAccess
+def appendImages(recipeId: int) -> ResponseReturnValue:
+    user = auth.user()
+    data = validation.body(RecipeImagesIn)
+    recipe = db.recipes.lockForGroup(user.groupId, recipeId)
+    if recipe is None:
+        return message(404, "Not found")
+    additions = [name for name in data.images if name not in recipe.images]
+    if len(recipe.images) + len(additions) > MAX_RECIPE_IMAGES:
+        return message(409, "Too many images")
+    if not all(images.uploadedBy(user, name) for name in additions):
+        return message(400, "Invalid upload")
+    if additions:
+        merged = recipe.images + additions
+        db.recipes.setImages(recipeId, merged)
+        recipe = recipe.model_copy(update={"images": merged})
     return respond(recipe)
 
 
