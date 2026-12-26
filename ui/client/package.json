@@ -14,7 +14,7 @@
     "@types/react-transition-group": "^4.4.12",
     "@types/react-virtualized": "^9.22.4",
     "@vitejs/plugin-react": "^6.1.2",
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "dayjs": "^1.11.23",
     "flag-icons": "^7.6.0",
     "i18next": "^26.5.6",
