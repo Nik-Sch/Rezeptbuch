@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import recipesHandler, { IRecipe, ICategory, getUserInfo, IUser } from '../../util/Network';
 import {
   ActionIcon,
@@ -69,7 +69,7 @@ export default function RecipeList() {
 
   const [recipes, setRecipes] = useState<IRecipe[]>([]);
   const [categories, setCategories] = useState<ICategory[]>([]);
-  const [categoryCounts, setCategoryCounts] = useState<Counts>([]);
+  const [categoryCounts, setCategoryCounts] = useState<Counts>({});
   const [users, setUsers] = useState<IUser[]>([]);
   const [filteredCategories, setFilteredCategories] = useSessionState<ICategory[]>(
     [],
@@ -79,7 +79,7 @@ export default function RecipeList() {
     [],
     sessionStorageFilteredUsers,
   );
-  const [userCounts, setUserCounts] = useState<Counts>([]);
+  const [userCounts, setUserCounts] = useState<Counts>({});
   const [searchString, setSearchString] = useSessionState<string>('', sessionStorageSearchString);
   const [searchInIngredients, setSearchInIngredients] = useSessionState<boolean>(
     true,
@@ -95,7 +95,6 @@ export default function RecipeList() {
   );
   const [recipesToShow, setRecipesToShow] = useState<IRecipe[]>([]);
   const [filterIsOpen, { open: openFilter, close: closeFilter }] = useDisclosure(false);
-  const timeout = useRef<number | undefined>(undefined);
   const mobile = useMobile();
   const menuOpened = useMenuOpened();
   const status = getUserInfo();
@@ -111,48 +110,10 @@ export default function RecipeList() {
     return recipesHandler.subscribe(handleRecipesChange);
   }, []);
 
-  const filterRecipeByCategory = useCallback(
-    (recipe?: IRecipe) => {
-      if (filteredCategories.length === 0 || !recipe) {
-        return true;
-      }
-      return filteredCategories.findIndex((category) => category.id === recipe.category.id) !== -1;
-    },
-    [filteredCategories],
-  );
-
-  const filterRecipeByUser = useCallback(
-    (recipe?: IRecipe) => {
-      if (filteredUsers.length === 0 || !recipe) {
-        return true;
-      }
-      return filteredUsers.findIndex((user) => user.id === recipe.user.id) !== -1;
-    },
-    [filteredUsers],
-  );
-
-  // categoryCounts
-  useEffect(() => {
-    const counts: Counts = {};
-    for (const category of categories) {
-      counts[category.id] = recipesToShow.filter((r) => r?.category.id === category.id).length;
-    }
-    setCategoryCounts(counts);
-  }, [categories, recipesToShow]);
-
-  // userCounts
-  useEffect(() => {
-    const counts: Counts = {};
-    for (const user of users) {
-      counts[user.id] = recipesToShow.filter((r) => r?.user.id === user.id).length;
-    }
-    setUserCounts(counts);
-  }, [recipesToShow, users]);
-
   // #27 (scroll to top on filter)
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [filterRecipeByCategory, filterRecipeByUser, searchString, searchInIngredients]);
+  }, [filteredCategories, filteredUsers, searchString, searchInIngredients]);
 
   const [scrollPosition, setScrollPosition] = useSessionState(0, sessionStorageScrollPosition);
   useEffect(() => {
@@ -185,26 +146,36 @@ export default function RecipeList() {
       return result * (sortingOrder.desc ? -1 : 1);
     };
 
-    const filterRecipe = (recipe?: IRecipe) => {
-      return filterRecipeByCategory(recipe) && filterRecipeByUser(recipe);
-    };
-    window.clearTimeout(timeout.current);
-    timeout.current = window.setTimeout(
+    const timeout = window.setTimeout(
       () => {
-        if (recipes) {
-          const filtered = recipes.filter(filterRecipe);
-          if (searchString.trim().length > 0) {
-            setRecipesToShow(searchRecipes(filtered, searchString, searchInIngredients));
-          } else {
-            setRecipesToShow(filtered.sort(sortRecipes));
-          }
+        const categories = new Set(filteredCategories.map((category) => category.id));
+        const users = new Set(filteredUsers.map((user) => user.id));
+        const byCategory = (recipe: IRecipe) =>
+          !categories.size || categories.has(recipe.category.id);
+        const byUser = (recipe: IRecipe) => !users.size || users.has(recipe.user.id);
+        const search = (items: IRecipe[]) =>
+          searchRecipes(items, searchString, searchInIngredients);
+        const visible = search(recipes.filter((recipe) => byCategory(recipe) && byUser(recipe)));
+
+        // Each dropdown counts matches with only the other dropdown applied.
+        const categoryCounts: Counts = {};
+        for (const { category } of categories.size ? search(recipes.filter(byUser)) : visible) {
+          categoryCounts[category.id] = (categoryCounts[category.id] ?? 0) + 1;
         }
+        const userCounts: Counts = {};
+        for (const { user } of users.size ? search(recipes.filter(byCategory)) : visible) {
+          userCounts[user.id] = (userCounts[user.id] ?? 0) + 1;
+        }
+        setCategoryCounts(categoryCounts);
+        setUserCounts(userCounts);
+        setRecipesToShow(searchString.trim() ? visible : visible.sort(sortRecipes));
       },
       mobile ? 100 : 0,
     );
+    return () => window.clearTimeout(timeout);
   }, [
-    filterRecipeByCategory,
-    filterRecipeByUser,
+    filteredCategories,
+    filteredUsers,
     mobile,
     recipes,
     searchInIngredients,
