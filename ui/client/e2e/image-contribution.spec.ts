@@ -157,7 +157,7 @@ test('two simultaneous contributions cannot take the same last slot', async ({ p
   }
 });
 
-test('contribute the first images to an empty gallery in selection order', async ({ page }) => {
+test('reorder and contribute the first images to an empty gallery', async ({ page }) => {
   const owner = await secondUser();
   const title = 'E2E First gallery images';
   const id = await createRecipe(owner, { title, categoryId: await getSeedCategoryId(owner) });
@@ -174,6 +174,26 @@ test('contribute the first images to an empty gallery in selection order', async
       .evaluateAll((imgs) =>
         imgs.map((img) => new URL((img as HTMLImageElement).src).pathname.split('/').pop()),
       );
+    const thumbnails = dialog.locator('.strip-thumbnail');
+    const first = (await thumbnails.first().boundingBox())!;
+    const second = (await thumbnails.last().boundingBox())!;
+    // Grab below the crop and remove buttons.
+    const x = first.x + first.width / 2;
+    const y = second.y + second.height * 0.75;
+    await page.mouse.move(second.x + second.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 10 });
+    const preview = page.locator('[data-dragging] img');
+    await expect(preview).toHaveAttribute('src', new RegExp(images[1]!));
+    await expect
+      .poll(async () => {
+        const box = (await preview.boundingBox())!;
+        return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
+      })
+      .toBe(true);
+    await page.mouse.up();
+    images.reverse();
+    await expect(thumbnails.first().locator('img')).toHaveAttribute('src', new RegExp(images[0]!));
     await dialog.getByRole('button', { name: 'Add images', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('.recipe img').first()).toHaveAttribute(

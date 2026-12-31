@@ -53,7 +53,22 @@ export function ImageStrip(props: IImageStripProps) {
 
   return (
     <DragDropContext onDragEnd={onDragEnd}>
-      <Droppable droppableId="recipe-images" direction="horizontal">
+      <Droppable
+        droppableId="recipe-images"
+        direction="horizontal"
+        // Render above the modal so its transform cannot offset the fixed drag preview.
+        renderClone={(provided, _, { draggableId }) => (
+          <div
+            ref={provided.innerRef}
+            className={classes.thumbnail}
+            data-dragging
+            {...provided.draggableProps}
+            {...provided.dragHandleProps}
+          >
+            <MyImage image={draggableId} size={THUMBNAIL_SIZE} fallback={false} />
+          </div>
+        )}
+      >
         {(provided) => (
           <div
             className={`image-strip ${classes.strip}`}
@@ -63,11 +78,10 @@ export function ImageStrip(props: IImageStripProps) {
           >
             {props.images.map((image, index) => (
               <Draggable key={image} draggableId={image} index={index}>
-                {(dragProvided, snapshot) => (
+                {(dragProvided) => (
                   <div
                     className={`strip-thumbnail ${index === 0 ? 'main' : ''} ${classes.thumbnail}`}
                     data-main={index === 0 || undefined}
-                    data-dragging={snapshot.isDragging || undefined}
                     ref={dragProvided.innerRef}
                     {...dragProvided.draggableProps}
                     {...dragProvided.dragHandleProps}

@@ -15,8 +15,6 @@
 }
 
 .crop {
-  /* the canvas inherits this */
-  max-height: calc(var(--crop-height) - 24px);
   /* only moving/resizing the existing box, no drawing a new one */
   cursor: default;
 
@@ -39,10 +37,18 @@
   &.hidden {
     display: none;
   }
+}
 
-  :global(.ReactCrop__child-wrapper) > canvas {
-    display: block;
-    max-width: 100%;
-    max-height: inherit;
+/* The crop handles follow the rotated bounds while the photo rotates around its center. */
+.frame {
+  position: relative;
+  max-width: 100%;
+
+  img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    max-width: none;
+    pointer-events: none;
   }
 }
