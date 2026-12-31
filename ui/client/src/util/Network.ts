@@ -379,6 +379,20 @@ class Recipes {
     return ((await result.json()) as { id: number }).id;
   }
 
+  public async appendImages(recipeId: number, images: string[]): Promise<number> {
+    const headers = getHeaders();
+    headers.append('Content-Type', 'application/json');
+    const result = await fetch(`/api/recipes/${recipeId}/images`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ images }),
+    });
+    if (result.ok || result.status === 409) {
+      await this.fetchData();
+    }
+    return result.status;
+  }
+
   public async updateRecipe(recipe: IRecipe): Promise<boolean> {
     const headers = getHeaders();
     headers.append('Content-Type', 'application/json');

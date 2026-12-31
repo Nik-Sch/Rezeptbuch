@@ -91,7 +91,7 @@ interface ApiComment {
 }
 
 /** Uploads an image fixture; the API dedups by content hash, so this is idempotent. */
-async function uploadSeedImage(api: APIRequestContext, file: string): Promise<string> {
+export async function uploadSeedImage(api: APIRequestContext, file: string): Promise<string> {
   const buffer = readFileSync(path.join(__dirname, 'fixtures', file));
   const resp = await api.post('/api/images', {
     multipart: { image: { name: file, mimeType: 'image/png', buffer } },

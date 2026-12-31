@@ -66,7 +66,7 @@ test.describe('recipe images', () => {
 
     await page.locator('.strip-crop').click();
     const dialog = page.locator('.crop-dialog');
-    const preview = dialog.locator('.ReactCrop canvas');
+    const preview = dialog.locator('.ReactCrop img');
     await expect(preview).toBeVisible();
     await dialog.getByRole('button', { name: 'Rotate right' }).click();
     // drag the bottom-right corner up to half the (now portrait) image's height

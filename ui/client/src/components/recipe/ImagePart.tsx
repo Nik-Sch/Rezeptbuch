@@ -19,6 +19,9 @@ export interface IImagePartProps {
   images: string[];
   editable: boolean;
   className?: string;
+  /** Saved images outside this editor, when contributing to another recipe. */
+  saved?: string[];
+  onBusyChange?: (busy: boolean) => void;
   setImages?: (update: (images: string[]) => string[]) => void;
   /** names stored by the api during this edit session */
   onUploaded?: (names: string[]) => void;
@@ -38,9 +41,17 @@ export default function ImagePart(props: IImagePartProps) {
 
   const images = props.images;
   const main = images.at(0);
+  const limit = MAX_RECIPE_IMAGES - (props.saved?.length ?? 0);
+  const crop = (image?: string) => {
+    setCropping(image);
+    props.onBusyChange?.(image !== undefined);
+  };
 
   const addFiles = async (files: File[]) => {
-    const names = await upload(files, MAX_RECIPE_IMAGES - images.length);
+    props.onBusyChange?.(true);
+    const names = await upload(files, limit - images.length).finally(() =>
+      props.onBusyChange?.(false),
+    );
     if (names.length > 0) {
       props.onUploaded?.(names);
       props.setImages?.((prev) => unique([...prev, ...names]));
@@ -49,7 +60,7 @@ export default function ImagePart(props: IImagePartProps) {
 
   const handleCropped = (name: string) => {
     const old = cropping;
-    setCropping(undefined);
+    crop();
     props.onUploaded?.([name]);
     props.setImages?.((prev) => unique(prev.map((image) => (image === old ? name : image))));
   };
@@ -76,7 +87,12 @@ export default function ImagePart(props: IImagePartProps) {
           className={`${props.className ?? ''} image-drop-zone ${classes.dropZone} ${dragOver ? classes.dragOver : ''}`}
           {...dropZoneProps}
         >
-          <FileButton onChange={(files) => void addFiles(files)} accept="image/*" multiple>
+          <FileButton
+            disabled={limit <= 0}
+            onChange={(files) => void addFiles(files)}
+            accept="image/*"
+            multiple
+          >
             {(fileProps) => (
               <Button {...fileProps} leftSection={<IconPhotoPlus size={18} />}>
                 {t('addImages')}
@@ -99,26 +115,26 @@ export default function ImagePart(props: IImagePartProps) {
           className={`main-image ${classes.mainImage}`}
           fallback={false}
           image={main}
-          onClick={() => setCropping(main)}
+          onClick={() => crop(main)}
           imageProps={{ title: t('cropImage') }}
         />
         <ImageStrip
           images={images}
           setImages={(next) => props.setImages?.(() => next)}
           onAddFiles={(files) => void addFiles(files)}
-          canAdd={images.length < MAX_RECIPE_IMAGES}
-          onCrop={setCropping}
+          canAdd={images.length < limit}
+          onCrop={crop}
         />
         {images.length > 1 && (
           <Text size="xs" c="dimmed" className="image-hint">
-            {t('reorderImagesHint')}
+            {props.saved?.length ? t('reorderContributions') : t('reorderImagesHint')}
           </Text>
         )}
         {cropping && (
           <CropDialog
             key={cropping}
             image={cropping}
-            onClose={() => setCropping(undefined)}
+            onClose={() => crop()}
             onCropped={handleCropped}
           />
         )}

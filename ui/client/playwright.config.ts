@@ -37,7 +37,7 @@ export default defineConfig({
   },
   // The app switches to its mobile layout when width or height <= 700px, so the
   // two projects exercise the desktop (SideMenu) and mobile (MobileHeader) UIs.
-  // mobile.spec.ts covers the mobile layout; the rest target desktop.
+  // Image contributions run on both layouts.
   projects: [
     // Viewport heights are tall enough to contain the full page content (<=960px),
     // so non-fullPage screenshots capture everything at a fixed, deterministic size.
@@ -48,7 +48,7 @@ export default defineConfig({
     },
     {
       name: 'mobile',
-      testMatch: /mobile\.spec\.ts/,
+      testMatch: /(mobile|image-contribution)\.spec\.ts/,
       use: { ...devices['Pixel 5'], viewport: { width: 390, height: 1100 } },
     },
   ],
